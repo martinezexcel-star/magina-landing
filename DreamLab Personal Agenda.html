@@ -125,6 +125,22 @@ dialog::backdrop { background: #251a348c; }
     <form id="newForm"></form>
   </section>
 
+  <section class="panel" aria-labelledby="backupTitle">
+    <h2 id="backupTitle">Backups</h2>
+    <div class="flex">
+      <button id="exportJson" type="button">Export JSON</button>
+      <button id="exportExcel" type="button">Export Excel</button>
+      <button id="restore" type="button">Restore backup</button>
+      <button id="chooseBackup" type="button" hidden>Enable automatic JSON backup</button>
+      <button id="resumeBackup" type="button" hidden>Resume backup</button>
+      <button id="disableBackup" type="button" hidden>Turn off automatic backup</button>
+    </div>
+    <p id="backupInfo" class="muted" role="status"></p>
+    <input id="file" type="file" accept=".json,.xlsx" hidden>
+    <small>Planner data is stored in this browser. A backup file stays on your device. Excel tools require an internet connection.</small>
+    <p id="status" role="status"></p>
+  </section>
+
   <section class="panel" aria-labelledby="chartTitle">
     <div class="flex spread">
       <h2 id="chartTitle">Open items</h2>
@@ -173,16 +189,7 @@ dialog::backdrop { background: #251a348c; }
     </section>
   </div>
 
-  <footer>
-    <div class="flex">
-      <button id="exportJson" type="button">Export JSON</button>
-      <button id="exportExcel" type="button">Export Excel</button>
-      <button id="restore" type="button">Restore backup</button>
-    </div>
-    <input id="file" type="file" accept=".json,.xlsx" hidden>
-    <small>Data stays in this browser. Excel tools require an internet connection.</small>
-    <p id="status" role="status"></p>
-  </footer>
+
 </main>
 
 <dialog id="editor" aria-labelledby="editHeading">
@@ -347,6 +354,7 @@ function commit(records,message,restoring = false) {
   storageError = false;
   status(message);
   render();
+  scheduleBackup();
   return true;
 }
 
@@ -778,6 +786,9 @@ function download(data,type,extension) {
 $("exportJson").onclick = () => {
   if (storageError) return status("There is no readable data to back up.");
   download(JSON.stringify(pack(items),null,2),"application/json",".json");
+  markBackupPending(false);
+  if (!autoBackupSupported) backupFallback();
+  else queueBackup(() => syncBackup(false));
 };
 
 $("exportExcel").onclick = async () => {
@@ -849,6 +860,152 @@ async function readExcel(file) {
   return pack(items);
 }
 
+
+const autoBackupSupported = window.isSecureContext &&
+  typeof window.showSaveFilePicker === "function" && Boolean(window.indexedDB);
+const backupDirtyKey = storageKey + ".backupPending";
+let backupQueue = Promise.resolve();
+let backupDatabase;
+
+function backupSetting(action,handle) {
+  backupDatabase ??= new Promise((resolve,reject) => {
+    const request = indexedDB.open(storageKey + ".fileBackup",1);
+    request.onupgradeneeded = () => request.result.createObjectStore("settings");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return backupDatabase.then(db => new Promise((resolve,reject) => {
+    const transaction = db.transaction("settings",action === "read" ? "readonly" : "readwrite");
+    const store = transaction.objectStore("settings");
+    const request = action === "read" ? store.get("file") :
+      action === "save" ? store.put(handle,"file") : store.delete("file");
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error);
+  }));
+}
+
+function markBackupPending(pending) {
+  try {
+    if (pending) localStorage.setItem(backupDirtyKey,"1");
+    else localStorage.removeItem(backupDirtyKey);
+  } catch {
+    // The file backup can still work if the reminder flag could not be saved.
+  }
+}
+
+function backupMessage(message,lastSaved = 0) {
+  $("backupInfo").textContent = message +
+    (lastSaved ? " Last successful backup: " + new Date(lastSaved).toLocaleString() + "." : "");
+}
+
+function backupFallback() {
+  let pending = false;
+  try {
+    pending = localStorage.getItem(backupDirtyKey) === "1";
+  } catch {}
+  const reason = autoBackupSupported ? "Automatic JSON backup is off." :
+    "Automatic file backup is unavailable in this browser.";
+  backupMessage(reason + (pending ? " You have changes to back up. Use Export JSON." : " Use Export JSON for a manual copy."));
+}
+
+function queueBackup(action) {
+  backupQueue = backupQueue.then(() => navigator.locks
+    ? navigator.locks.request(storageKey + ".fileBackup",action)
+    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again."));
+  return backupQueue;
+}
+
+function showBackupControls(handle,needsPermission = false) {
+  $("chooseBackup").textContent = handle ? "Change backup file" : "Enable automatic JSON backup";
+  $("resumeBackup").hidden = !needsPermission;
+  $("disableBackup").hidden = !handle;
+}
+
+async function syncBackup(write) {
+  const handle = await backupSetting("read");
+  showBackupControls(handle);
+  if (!handle) {
+    backupFallback();
+    return;
+  }
+  if (await handle.queryPermission({mode:"readwrite"}) !== "granted") {
+    showBackupControls(handle,true);
+    backupMessage("Automatic backup is paused. Select Resume backup or use Export JSON.");
+    return;
+  }
+
+  const saved = localStorage.getItem(storageKey);
+  if (saved === null || storageError) {
+    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.");
+    return;
+  }
+  const contents = JSON.stringify(pack(validate(JSON.parse(saved))),null,2);
+  if (!write) {
+    const file = await handle.getFile();
+    const current = await file.text() === contents;
+    backupMessage(current ? "Automatic JSON backup is on." :
+      "The backup differs from this planner. Use Resume backup to write the current items.",current ? file.lastModified : 0);
+    showBackupControls(handle,!current);
+    return;
+  }
+
+  backupMessage("Saving automatic JSON backup…");
+  const stream = await handle.createWritable();
+  try {
+    await stream.write(contents);
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => {});
+    throw error;
+  }
+  if (localStorage.getItem(storageKey) === saved) markBackupPending(false);
+  backupMessage("Automatic JSON backup is on.",Date.now());
+}
+
+function scheduleBackup() {
+  markBackupPending(true);
+  if (autoBackupSupported) queueBackup(() => syncBackup(true));
+  else backupFallback();
+}
+
+$("chooseBackup").hidden = !autoBackupSupported;
+$("chooseBackup").onclick = async () => {
+  if (storageError || localStorage.getItem(storageKey) === null) {
+    backupMessage("Add an item or restore your data before choosing an automatic backup file.");
+    return;
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName:"DreamLab-Planner-Auto-Backup.json",
+      types:[{description:"JSON backup",accept:{"application/json":[".json"]}}]
+    });
+    queueBackup(async () => {
+      await backupSetting("save",handle);
+      await syncBackup(true);
+    });
+  } catch (error) {
+    if (error.name !== "AbortError") backupMessage("Could not choose a backup file. You can use Export JSON.");
+  }
+};
+
+$("resumeBackup").onclick = async () => {
+  try {
+    const handle = await backupSetting("read");
+    if (!handle) return backupFallback();
+    if (await handle.requestPermission({mode:"readwrite"}) === "granted") {
+      queueBackup(() => syncBackup(true));
+    } else backupMessage("Automatic backup is paused. Use Export JSON or grant permission to resume.");
+  } catch {
+    backupMessage("Could not resume automatic backup. Choose a backup file again or use Export JSON.");
+  }
+};
+
+$("disableBackup").onclick = () => queueBackup(async () => {
+  await backupSetting("remove");
+  showBackupControls(null);
+  backupFallback();
+});
+
 $("restore").onclick = () => $("file").click();
 $("file").onchange = async () => {
   const file = $("file").files[0];
@@ -907,6 +1064,8 @@ setInterval(refreshDay,30000);
 readStorage();
 resetForm(newForm);
 render();
+if (autoBackupSupported) queueBackup(() => syncBackup(false));
+else backupFallback();
 </script>
 </body>
 </html>
