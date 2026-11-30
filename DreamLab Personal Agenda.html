@@ -384,7 +384,13 @@ function setupForm(form,isNew) {
   submit.type = "submit";
   if (isNew) {
     basics.className = "quick";
-    basics.append(submit);
+    const mobileLayout = matchMedia("(max-width: 460px)");
+    const positionSubmit = () => {
+      if (mobileLayout.matches) form.append(submit);
+      else basics.append(submit);
+    };
+    positionSubmit();
+    mobileLayout.addEventListener("change",positionSubmit);
   } else {
     form.append(submit);
   }
