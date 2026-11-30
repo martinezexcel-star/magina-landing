@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DreamLab Personal Planner</title>
+<style>
+:root {
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  --ink: #2b2237;
+  --muted: #655974;
+  --accent: #633eaa;
+  --line: #e7dfee;
+  --paper: #f7f4fa;
+  --soft: #efe5fb;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+header { background: #2c223c; color: white; }
+.wrap { width: min(100%, 1180px); margin-inline: auto; padding: 16px clamp(12px, 4vw, 28px); }
+.brand { font-weight: 750; }
+.brand small { display: block; color: #dfcdeb; font-weight: 400; }
+main { display: grid; gap: 14px; }
+h1 { font: 500 clamp(2rem, 6vw, 3.2rem)/1.08 Georgia, serif; margin-block: 5px 9px; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; }
+small, .muted { color: var(--muted); }
+.hero { padding: clamp(17px, 4vw, 28px); border-radius: 18px; background: linear-gradient(110deg, #e9dcff, #f2eafa); }
+.panel { padding: clamp(11px, 3vw, 17px); border: 1px solid var(--line); border-radius: 15px; background: white; min-width: 0; }
+.flex { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.spread { justify-content: space-between; }
+button, input, select, textarea {
+  font: inherit; color: inherit; background: white; border: 1px solid var(--line);
+  border-radius: 9px; padding: 8px 10px; min-width: 0; min-height: 44px;
+}
+button { cursor: pointer; font-weight: 650; }
+button:hover:not(:disabled), button[aria-pressed="true"] { background: var(--soft); border-color: #a886d5; }
+button:disabled { cursor: default; color: var(--muted); }
+:focus-visible { outline: 3px solid #a185d1; outline-offset: 2px; }
+.primary { background: var(--accent); border-color: var(--accent); color: white; }
+.primary:hover:not(:disabled) { background: #4e2d87; }
+.danger { color: #94284c; }
+label { display: grid; gap: 4px; font-size: .88rem; font-weight: 650; min-width: 0; }
+label input, label select, label textarea { width: 100%; font-size: 1rem; }
+textarea { resize: vertical; }
+.quick, .form-grid, .filters { display: grid; gap: 8px; margin-top: 9px; }
+.quick { grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) minmax(130px, 1fr) auto; align-items: end; }
+.form-grid, .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.full { grid-column: 1 / -1; }
+summary { cursor: pointer; padding-block: 9px; font-weight: 650; }
+.custom { margin-top: 8px; }
+.chart {
+  display: grid; grid-template-columns: minmax(160px, 230px) minmax(0, 360px);
+  gap: 16px 28px; align-items: center; justify-content: center; margin-top: 12px;
+}
+.donut { display: block; width: min(100%, 230px); height: auto; margin-inline: auto; }
+.donut-total { font-size: 30px; font-weight: 750; fill: var(--ink); }
+.donut-label { font-size: 11px; fill: var(--muted); }
+.segment { cursor: pointer; }
+.segment:hover { filter: brightness(.86); }
+.segment.dimmed { opacity: .32; }
+.chart-legend { display: grid; gap: 3px; min-width: 0; }
+.legend-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: 8px; text-align: left; width: 100%;
+  border: 1px solid transparent; background: transparent; font-size: .88rem;
+}
+.legend-row[aria-pressed="true"] { border-color: #a886d5; }
+.legend-name { overflow-wrap: anywhere; }
+.legend-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.swatch { width: 11px; height: 11px; border-radius: 50%; }
+.chart-note { font-size: .87rem; color: var(--muted); margin-top: 8px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 310px); gap: 14px; align-items: start; }
+.item { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+.item-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.meta { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+.chip { padding: 2px 8px; border-radius: 20px; background: var(--soft); color: #543181; }
+.notes { margin-top: 5px; white-space: pre-wrap; font-size: .89rem; }
+.done h3, .checked { text-decoration: line-through; }
+.sublist { list-style: none; padding: 0; margin: 4px 0; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 38px; font-weight: 400; }
+.check input, .subedit input[type="checkbox"] { width: 18px; min-height: 18px; flex: none; accent-color: var(--accent); }
+.subedit { display: flex; align-items: center; gap: 6px; margin-block: 6px; }
+.subedit input[type="text"] { flex: 1; width: 100%; }
+.item-sub { margin-top: 7px; }
+.empty { border-radius: 9px; padding: 13px; background: var(--paper); color: var(--muted); }
+.filters, #activeFilter { margin-bottom: 9px; }
+#activeFilter:empty, .error:empty, #status:empty { display: none; }
+.error, #status { margin-block: 6px; overflow-wrap: anywhere; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; margin-top: 6px; }
+.day { position: relative; min-height: 37px; border-color: transparent; font-size: .82rem; padding: 0; }
+.day.today { border-color: #ab89d5; }
+.day.marked::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+dialog { width: min(560px, calc(100% - 20px)); max-height: calc(100dvh - 20px); overflow: auto; padding: 14px; border: 1px solid var(--line); border-radius: 15px; color: inherit; }
+dialog::backdrop { background: #251a348c; }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .quick, .form-grid, .filters { grid-template-columns: minmax(0, 1fr); }
+  .item-head { grid-template-columns: auto minmax(0, 1fr); }
+  .item-actions { grid-column: 2; }
+  .chart { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .donut { max-width: 192px; }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap brand">Personal Planner<small>DreamLab Creates</small></div></header>
+<main class="wrap">
+  <section class="hero">
+    <p id="dateLine"></p>
+    <h1>Your day at a glance</h1>
+    <p id="summary"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="newHeading">
+    <h2 id="newHeading">New item</h2>
+    <form id="newForm"></form>
+  </section>
+
+  <section class="panel" aria-labelledby="chartTitle">
+    <div class="flex spread">
+      <h2 id="chartTitle">Open items</h2>
+      <select id="chartMode" aria-label="Group open items by">
+        <option value="due">Due date</option>
+        <option value="area">Area</option>
+        <option value="priority">Priority</option>
+      </select>
+    </div>
+    <div id="chart" class="chart"></div>
+    <p id="chartNote" class="chart-note"></p>
+  </section>
+
+  <nav id="views" class="flex" aria-label="Planner views"></nav>
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="listTitle">
+      <div class="flex spread">
+        <h2 id="listTitle" tabindex="-1"></h2>
+        <small id="resultCount" aria-live="polite"></small>
+      </div>
+      <div class="filters">
+        <input id="search" class="full" type="search" placeholder="Search items and subtasks" aria-label="Search items and subtasks">
+        <select id="areaFilter" aria-label="Filter by area"></select>
+        <select id="typeFilter" aria-label="Filter by type"></select>
+      </div>
+      <div id="activeFilter" class="flex"></div>
+      <div id="items"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="calendarTitle">
+      <div class="flex spread">
+        <h2 id="calendarTitle">Calendar</h2>
+        <div class="flex">
+          <button id="prev" type="button" aria-label="Previous month">‹</button>
+          <button id="next" type="button" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <p id="monthLabel" aria-live="polite"></p>
+      <div class="calendar-grid" aria-hidden="true">
+        <small>Mon</small><small>Tue</small><small>Wed</small><small>Thu</small>
+        <small>Fri</small><small>Sat</small><small>Sun</small>
+      </div>
+      <div id="days" class="calendar-grid"></div>
+      <small>A dot marks a day with open items.</small>
+    </section>
+  </div>
+
+  <footer>
+    <div class="flex">
+      <button id="exportJson" type="button">Export JSON</button>
+      <button id="exportExcel" type="button">Export Excel</button>
+      <button id="restore" type="button">Restore backup</button>
+    </div>
+    <input id="file" type="file" accept=".json,.xlsx" hidden>
+    <small>Data stays in this browser. Excel tools require an internet connection.</small>
+    <p id="status" role="status"></p>
+  </footer>
+</main>
+
+<dialog id="editor" aria-labelledby="editHeading">
+  <div class="flex spread">
+    <h2 id="editHeading">Edit item</h2>
+    <button id="close" type="button" aria-label="Close editor">✕</button>
+  </div>
+  <form id="editForm"></form>
+</dialog>
+
+<template id="formTemplate">
+  <div class="form-grid basics">
+    <label>Title<input name="title" required maxlength="140" placeholder="e.g. Book a dentist appointment"></label>
+    <label>Area<select name="area"></select></label>
+    <label>Due date<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
+  </div>
+  <label class="custom" hidden>Custom area<input name="custom" maxlength="40"></label>
+  <details>
+    <summary>More details and subtasks</summary>
+    <div class="form-grid">
+      <label>Type<select name="kind"><option>Task</option><option>Medical appointment</option><option>Commitment</option></select></label>
+      <label>Priority<select name="priority"><option>Normal</option><option>High</option></select></label>
+      <label>Time<input name="time" type="time"></label>
+      <label>Location or link<input name="place" maxlength="300"></label>
+      <label class="full">Notes<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
+    </div>
+    <h3>Subtasks</h3>
+    <div class="subfields"></div>
+    <button class="add-sub" type="button">＋ Add subtask</button>
+  </details>
+  <p class="error danger" role="alert"></p>
+</template>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const storageKey = "dreamlab.mi-agenda.v1";
+const appName = "DreamLab Mi Agenda";
+const defaultAreas = ["Work","Magina","Family","Personal","Health"];
+const types = ["Task","Medical appointment","Commitment"];
+const legacyAreas = new Map([["Trabajo","Work"],["Familia","Family"],["Salud","Health"]]);
+const legacyTypes = new Map([["Tarea","Task"],["Turno médico","Medical appointment"],["Compromiso","Commitment"]]);
+const views = {today:"Today",week:"Next 7 days",late:"Overdue",all:"All open",undated:"No date",done:"Completed"};
+const fields = ["id","title","kind","area","date","time","priority","place","notes","done"];
+const excelHeader = ["ID","Title","Type","Area","Date","Time","Priority","Location or link","Notes","Completed"];
+const subHeader = ["Item ID","Subtask ID","Title","Completed"];
+const newForm = $("newForm"), editForm = $("editForm"), editor = $("editor");
+
+let items = [];
+let view = "today";
+let selectedDay = "";
+let chartFilter = null;
+let editingId = null;
+let storageError = false;
+const month = new Date();
+month.setDate(1);
+
+function dateKey(date) {
+  return [date.getFullYear(),date.getMonth()+1,date.getDate()]
+    .map((part,i) => String(part).padStart(i ? 2 : 4,"0")).join("-");
+}
+function fromKey(key) {
+  return new Date(key+"T12:00:00");
+}
+function pretty(date,options) {
+  return date.toLocaleDateString("en-US",options);
+}
+function validDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith("0000") &&
+    Number.isFinite(+fromKey(value)) && dateKey(fromKey(value)) === value;
+}
+const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const normalize = value => value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
+const uid = () => globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random().toString(36).slice(2);
+const pack = records => ({app:appName,version:2,items:records});
+function status(message) {
+  $("status").textContent = message;
+}
+
+function el(tag,text,className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function button(text,handler,label) {
+  const node = el("button",text);
+  node.type = "button";
+  node.onclick = handler;
+  if (label) node.setAttribute("aria-label",label);
+  return node;
+}
+function options(select,entries,value) {
+  select.replaceChildren(...entries.map(([label,key]) => new Option(label,key)));
+  select.value = value;
+  if (select.selectedIndex < 0) select.selectedIndex = 0;
+}
+function areas() {
+  return [...new Set([...defaultAreas,...items.map(item => item.area)])].sort((a,b) => a.localeCompare(b));
+}
+
+function validate(data) {
+  if (data?.app !== appName || ![1,2].includes(data.version) || !Array.isArray(data.items)) {
+    throw Error("Choose a backup exported from Personal Planner.");
+  }
+  const ids = new Set();
+  const limits = [100,140,30,40,10,5,10,300,2000];
+  return data.items.map(raw => {
+    if (!raw || typeof raw !== "object") throw Error("Invalid item.");
+    const item = Object.fromEntries(fields.map(field => [field,raw[field]]));
+    if (limits.some((max,i) => typeof item[fields[i]] !== "string" || item[fields[i]].length > max)) {
+      throw Error("Invalid item fields.");
+    }
+    item.area = legacyAreas.get(item.area) ?? item.area;
+    item.kind = legacyTypes.get(item.kind) ?? item.kind;
+    if (item.priority === "Alta") item.priority = "High";
+    if (!item.id.trim() || ids.has(item.id) || !item.title.trim() || !item.area.trim() ||
+        !types.includes(item.kind) || !["Normal","High"].includes(item.priority) ||
+        typeof item.done !== "boolean" || (item.date && !validDate(item.date)) ||
+        (item.time && (!item.date || !validTime(item.time)))) {
+      throw Error("Invalid item or duplicate item ID.");
+    }
+    ids.add(item.id);
+    const subtasks = raw.subtasks === undefined && data.version === 1 ? [] : raw.subtasks;
+    if (!Array.isArray(subtasks) || subtasks.length > 100) throw Error("Invalid subtask list.");
+    const subIds = new Set();
+    item.subtasks = subtasks.map(sub => {
+      if (!sub || typeof sub.id !== "string" || !sub.id.trim() || sub.id.length > 100 ||
+          subIds.has(sub.id) || typeof sub.title !== "string" || !sub.title.trim() ||
+          sub.title.length > 140 || typeof sub.done !== "boolean") {
+        throw Error("Invalid subtask or duplicate subtask ID.");
+      }
+      subIds.add(sub.id);
+      return {id:sub.id,title:sub.title,done:sub.done};
+    });
+    return item;
+  });
+}
+function readStorage() {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    items = raw === null ? [] : validate(JSON.parse(raw));
+    storageError = false;
+  } catch {
+    storageError = true;
+    status("Saved data could not be read. Restore a valid backup to recover it.");
+  }
+}
+function commit(records,message,restoring = false) {
+  if (storageError && !restoring) {
+    status("Restore a valid backup before editing your planner.");
+    return false;
+  }
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(pack(records)));
+  } catch {
+    status("The browser could not save your changes.");
+    return false;
+  }
+  items = records;
+  storageError = false;
+  status(message);
+  render();
+  return true;
+}
+
+function formAreas(form,value = form.elements.area.value) {
+  options(form.elements.area,[...areas().map(area => [area,area]),["Add a custom area…",""]],value);
+  form.querySelector(".custom").hidden = form.elements.area.value !== "";
+}
+
+function subtaskField(form,sub,focus = false) {
+  const rows = form.querySelector(".subfields");
+  if (rows.children.length >= 100) {
+    form.querySelector(".error").textContent = "You can add up to 100 subtasks per item.";
+    return;
+  }
+  const row = el("div",undefined,"subedit");
+  row.dataset.id = sub?.id ?? uid();
+  const check = el("input");
+  check.type = "checkbox";
+  check.checked = sub?.done ?? false;
+  check.setAttribute("aria-label","Subtask completed");
+  const title = el("input");
+  title.type = "text";
+  title.maxLength = 140;
+  title.placeholder = "Subtask title";
+  title.value = sub?.title ?? "";
+  title.setAttribute("aria-label","Subtask title");
+  row.append(check,title,button("Remove",() => row.remove(),"Remove subtask"));
+  rows.append(row);
+  if (focus) title.focus();
+}
+
+function setupForm(form,isNew) {
+  form.append($("formTemplate").content.cloneNode(true));
+  const basics = form.querySelector(".basics");
+  const submit = el("button",isNew ? "Add item" : "Save changes","primary");
+  submit.type = "submit";
+  if (isNew) {
+    basics.className = "quick";
+    basics.append(submit);
+  } else {
+    form.append(submit);
+  }
+  formAreas(form,"Personal");
+  form.elements.area.onchange = () => {
+    const custom = form.querySelector(".custom");
+    custom.hidden = form.elements.area.value !== "";
+    if (!custom.hidden) form.elements.custom.focus();
+  };
+  form.querySelector(".add-sub").onclick = () => subtaskField(form,null,true);
+  form.onsubmit = event => {
+    event.preventDefault();
+    saveItem(form,isNew);
+  };
+}
+
+function resetForm(form,item) {
+  form.reset();
+  form.querySelector(".error").textContent = "";
+  form.querySelector(".subfields").replaceChildren();
+  form.querySelector("details").open = Boolean(item);
+  formAreas(form,item?.area ?? "Personal");
+  if (item) {
+    for (const field of fields.slice(1,-1)) form.elements[field].value = item[field];
+    item.subtasks.forEach(sub => subtaskField(form,sub));
+  } else {
+    form.elements.date.value = view === "day" ? selectedDay : dateKey(new Date());
+  }
+}
+
+function openEditor(item,addSubtask = false) {
+  editingId = item.id;
+  resetForm(editForm,item);
+  editor.showModal();
+  if (addSubtask) subtaskField(editForm,null,true);
+}
+
+function saveItem(form,isNew) {
+  const error = form.querySelector(".error");
+  error.textContent = "";
+  const input = Object.fromEntries([...new FormData(form)].map(([key,value]) => [key,value.trim()]));
+  const area = input.area || input.custom;
+  if (!input.title || !area || (input.date && !validDate(input.date)) ||
+      (input.time && (!input.date || !validTime(input.time)))) {
+    error.textContent = "Enter a title and area. Add a valid date if you specify a time.";
+    return;
+  }
+  const previous = isNew ? null : items.find(item => item.id === editingId);
+  if (!isNew && !previous) {
+    error.textContent = "This item is no longer in the planner.";
+    return;
+  }
+  const subtasks = Array.from(form.querySelector(".subfields").children,row => ({
+    id:row.dataset.id,
+    title:row.querySelector('input[type="text"]').value.trim(),
+    done:row.querySelector('input[type="checkbox"]').checked
+  })).filter(sub => sub.title);
+  const item = {id:previous?.id ?? uid(),title:input.title,kind:input.kind,area,
+    date:input.date,time:input.time,priority:input.priority,place:input.place,
+    notes:input.notes,done:previous?.done ?? false,subtasks};
+  const next = isNew ? [...items,item] : items.map(entry => entry.id === item.id ? item : entry);
+  if (!commit(next,isNew ? "Item added." : "Changes saved.")) {
+    error.textContent = $("status").textContent;
+    return;
+  }
+  if (!isNew) {
+    editor.close();
+    return;
+  }
+  resetForm(form);
+  if (!Array.from($("items").children).some(row => row.dataset.id === item.id)) switchView("all");
+  form.elements.title.focus();
+}
+
+function dueGroup(item,today,end) {
+  if (!item.date) return "No date";
+  if (item.date < today) return "Overdue";
+  if (item.date === today) return "Today";
+  return item.date <= end ? "Next 7 days" : "Later";
+}
+function group(item,mode,today,end) {
+  return mode === "due" ? dueGroup(item,today,end) : item[mode];
+}
+function clearFilters() {
+  $("search").value = $("areaFilter").value = $("typeFilter").value = "";
+}
+function switchView(next) {
+  view = next;
+  chartFilter = null;
+  clearFilters();
+  render();
+}
+
+function svgElement(tag,attributes,text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for (const [name,value] of Object.entries(attributes)) node.setAttribute(name,value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function renderChart(open,today,end) {
+  const mode = $("chartMode").value;
+  const labels = mode === "due"
+    ? ["Overdue","Today","Next 7 days","Later","No date"]
+    : mode === "priority" ? ["High","Normal"] : areas();
+  const palette = mode === "due"
+    ? ["#a32f58","#6741ae","#287a72","#3f70a9","#7d718c"]
+    : mode === "priority" ? ["#a32f58","#6741ae"]
+      : ["#6741ae","#287a72","#a32f58","#3f70a9","#a05c20","#665977","#387645","#98713a"];
+  const counts = new Map(labels.map(label => [label,0]));
+  for (const item of open) {
+    const label = group(item,mode,today,end);
+    counts.set(label,(counts.get(label) ?? 0)+1);
+  }
+
+  const total = open.length;
+  const percent = new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1});
+  const chart = $("chart");
+  const legend = el("div",undefined,"chart-legend");
+  const svg = svgElement("svg",{viewBox:"0 0 200 200",class:"donut","aria-hidden":"true"});
+  const radius = 72;
+  const ring = {cx:100,cy:100,r:radius,fill:"none","stroke-width":28};
+  const circumference = 2*Math.PI*radius;
+  let offset = 0;
+  const hasSelection = chartFilter?.mode === mode;
+  svg.append(svgElement("circle",{...ring,stroke:"#ebe3f2"}));
+
+  labels.forEach((label,index) => {
+    const count = counts.get(label);
+    const share = total ? count/total : 0;
+    const color = palette[index % palette.length];
+    const active = hasSelection && chartFilter.label === label;
+    const filter = () => {
+      chartFilter = active ? null : {mode,label};
+      view = "all";
+      clearFilters();
+      render();
+      $("listTitle").focus({preventScroll:true});
+      $("listTitle").scrollIntoView({block:"start"});
+    };
+    if (count) {
+      const length = share*circumference;
+      const segment = svgElement("circle",{
+        ...ring,stroke:color,transform:"rotate(-90 100 100)",
+        class:hasSelection && !active ? "segment dimmed" : "segment",
+        "stroke-dasharray":`${length} ${circumference}`,
+        "stroke-dashoffset":-offset
+      });
+      segment.append(svgElement("title",{},`${label}: ${count} (${percent.format(share)})`));
+      segment.addEventListener("click",filter);
+      svg.append(segment);
+      offset += length;
+    }
+    const control = button("",filter,`${label}: ${count} open items, ${percent.format(share)}`);
+    control.className = "legend-row";
+    control.disabled = !count && !active;
+    control.setAttribute("aria-pressed",String(active));
+    const swatch = el("span",undefined,"swatch");
+    swatch.style.backgroundColor = count ? color : "#e5dced";
+    swatch.setAttribute("aria-hidden","true");
+    control.append(swatch,el("span",label,"legend-name"),
+      el("span",`${count} · ${percent.format(share)}`,"legend-value"));
+    legend.append(control);
+  });
+
+  svg.append(
+    svgElement("text",{x:100,y:101,"text-anchor":"middle",class:"donut-total"},String(total)),
+    svgElement("text",{x:100,y:121,"text-anchor":"middle",class:"donut-label"},total === 1 ? "open item" : "open items")
+  );
+  chart.replaceChildren(svg,legend);
+  $("chartNote").textContent = total
+    ? "Select a segment or its legend to see the matching items."
+    : "Add an item above to see it counted here.";
+}
+
+function renderCalendar(open,today) {
+  $("monthLabel").textContent = pretty(month,{month:"long",year:"numeric"});
+  const days = $("days");
+  days.replaceChildren();
+  const dates = new Set(open.map(item => item.date));
+  const offset = (month.getDay()+6)%7;
+  const last = new Date(month);
+  last.setMonth(last.getMonth()+1,0);
+  for (let i=0; i<offset; i++) days.append(el("span"));
+  for (let i=1; i<=last.getDate(); i++) {
+    const date = new Date(month);
+    date.setDate(i);
+    const key = dateKey(date);
+    const day = button(String(i),() => {
+      selectedDay = key;
+      newForm.elements.date.value = key;
+      switchView("day");
+      days.querySelector('[aria-pressed="true"]')?.focus();
+    },pretty(date,{weekday:"long",month:"long",day:"numeric"})+(dates.has(key) ? ", has open items" : ""));
+    day.className = "day";
+    day.classList.toggle("today",key === today);
+    day.classList.toggle("marked",dates.has(key));
+    day.setAttribute("aria-pressed",String(view === "day" && selectedDay === key));
+    days.append(day);
+  }
+}
+
+function updateItem(id,update,message) {
+  return commit(items.map(item => item.id === id ? update(item) : item),message);
+}
+
+function itemRow(item) {
+  const row = el("article",undefined,"item"+(item.done ? " done" : ""));
+  row.dataset.id = item.id;
+  const head = el("div",undefined,"item-head");
+  const info = el("div");
+  const meta = el("div",undefined,"flex meta");
+  const date = item.date ? pretty(fromKey(item.date),{month:"short",day:"numeric",year:"numeric"}) : "No date";
+  meta.append(el("span",item.area,"chip"),el("span",item.kind),el("span",date+(item.time ? " · "+item.time : "")));
+  if (item.priority === "High") meta.append(el("strong","High priority","danger"));
+  info.append(el("h3",item.title),meta);
+  if (item.place) info.append(el("p",item.place,"notes muted"));
+  if (item.notes) info.append(el("p",item.notes,"notes muted"));
+
+  const toggle = button(item.done ? "✓" : "○",() => {
+    const remaining = item.subtasks.filter(sub => !sub.done).length;
+    if (!item.done && remaining && !confirm(`Complete this item with ${remaining} unfinished subtasks?`)) return;
+    updateItem(item.id,current => ({...current,done:!current.done}),item.done ? "Item reopened." : "Item completed.");
+  },(item.done ? "Reopen " : "Complete ")+item.title);
+  const remove = button("Delete",() => {
+    if (confirm(`Delete “${item.title}” and its subtasks?`)) {
+      commit(items.filter(entry => entry.id !== item.id),"Item deleted.");
+    }
+  },"Delete "+item.title);
+  remove.className = "danger";
+  const actions = el("div",undefined,"flex item-actions");
+  actions.append(button("Edit",() => openEditor(item),"Edit "+item.title),remove);
+  head.append(toggle,info,actions);
+  row.append(head);
+
+  if (item.subtasks.length) {
+    const done = item.subtasks.filter(sub => sub.done).length;
+    row.append(el("small",`${done} of ${item.subtasks.length} subtasks done`));
+    const list = el("ul",undefined,"sublist");
+    for (const sub of item.subtasks) {
+      const li = el("li");
+      const label = el("label",undefined,"check");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = sub.done;
+      box.dataset.subtask = sub.id;
+      box.onchange = () => {
+        const done = box.checked;
+        const saved = updateItem(item.id,current => ({
+          ...current,subtasks:current.subtasks.map(entry => entry.id === sub.id ? {...entry,done} : entry)
+        }),done ? "Subtask completed." : "Subtask reopened.");
+        if (!saved) box.checked = sub.done;
+        else {
+          const newRow = Array.from($("items").children).find(entry => entry.dataset.id === item.id);
+          Array.from(newRow?.querySelectorAll("[data-subtask]") ?? [])
+            .find(control => control.dataset.subtask === sub.id)?.focus();
+        }
+      };
+      label.append(box,el("span",sub.title,sub.done ? "checked" : ""));
+      li.append(label);
+      list.append(li);
+    }
+    row.append(list);
+  }
+  const addSub = button("＋ Subtask",() => openEditor(item,true),"Add subtask to "+item.title);
+  addSub.className = "item-sub";
+  row.append(addSub);
+  return row;
+}
+
+function render() {
+  const now = new Date(), today = dateKey(now);
+  const next = new Date(now);
+  next.setDate(next.getDate()+7);
+  const end = dateKey(next);
+  const open = items.filter(item => !item.done);
+  const completed = items.filter(item => item.done);
+  const matches = {
+    today:item => item.date === today,
+    week:item => dueGroup(item,today,end) === "Next 7 days",
+    late:item => dueGroup(item,today,end) === "Overdue",
+    undated:item => !item.date,
+    all:() => true,
+    done:() => true,
+    day:item => item.date === selectedDay
+  };
+  $("dateLine").textContent = pretty(now,{weekday:"long",month:"long",day:"numeric"});
+  const dueToday = open.filter(matches.today).length;
+  $("summary").textContent = `${dueToday} open ${dueToday === 1 ? "item" : "items"} today`;
+
+  for (const control of $("views").children) {
+    const key = control.dataset.view;
+    const count = (key === "done" ? completed : open).filter(matches[key]).length;
+    control.textContent = `${views[key]} (${count})`;
+    control.setAttribute("aria-pressed",String(key === view));
+  }
+
+  formAreas(newForm);
+  const areaSelect = $("areaFilter");
+  options(areaSelect,[["All areas",""],...areas().map(area => [area,area])],areaSelect.value);
+  const search = normalize($("search").value.trim());
+  const filtered = (view === "done" ? completed : open).filter(matches[view]).filter(item => {
+    const text = [item.title,item.kind,item.area,item.notes,item.place,...item.subtasks.map(sub => sub.title)].join(" ");
+    return (!areaSelect.value || item.area === areaSelect.value) &&
+      (!$("typeFilter").value || item.kind === $("typeFilter").value) &&
+      (!chartFilter || group(item,chartFilter.mode,today,end) === chartFilter.label) &&
+      normalize(text).includes(search);
+  }).sort((a,b) => (a.date || "~").localeCompare(b.date || "~") ||
+    (a.time || "~").localeCompare(b.time || "~") ||
+    Number(b.priority === "High")-Number(a.priority === "High") ||
+    a.title.localeCompare(b.title));
+
+  $("listTitle").textContent = view === "day"
+    ? pretty(fromKey(selectedDay),{weekday:"long",month:"long",day:"numeric"})
+    : views[view];
+  $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "item" : "items"}`;
+
+  const active = $("activeFilter");
+  active.replaceChildren();
+  if (chartFilter) {
+    active.append(el("span","Chart filter: "+chartFilter.label,"chip"),
+      button("Clear filter",() => { chartFilter = null; render(); }));
+  }
+
+  const list = $("items");
+  list.replaceChildren(...filtered.map(itemRow));
+  if (!filtered.length) list.append(el("p","No items in this view.","empty"));
+  renderChart(open,today,end);
+  renderCalendar(open,today);
+}
+
+let excelPromise;
+function excelLibrary() {
+  if (globalThis.XLSX) return Promise.resolve(globalThis.XLSX);
+  if (!excelPromise) {
+    excelPromise = new Promise((resolve,reject) => {
+      const script = el("script");
+      const fail = () => {
+        clearTimeout(timeout);
+        script.remove();
+        excelPromise = undefined;
+        reject(Error("Excel tools could not load. Check your internet connection or use JSON."));
+      };
+      const timeout = setTimeout(fail,15000);
+      script.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+      script.onerror = fail;
+      script.onload = () => {
+        clearTimeout(timeout);
+        if (globalThis.XLSX) resolve(globalThis.XLSX);
+        else fail();
+      };
+      document.head.append(script);
+    });
+  }
+  return excelPromise;
+}
+
+function download(data,type,extension) {
+  const url = URL.createObjectURL(new Blob([data],{type}));
+  const link = el("a");
+  link.href = url;
+  link.download = "DreamLab-Planner-Backup-"+dateKey(new Date())+extension;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),3000);
+}
+
+$("exportJson").onclick = () => {
+  if (storageError) return status("There is no readable data to back up.");
+  download(JSON.stringify(pack(items),null,2),"application/json",".json");
+};
+
+$("exportExcel").onclick = async () => {
+  if (storageError) return status("There is no readable data to back up.");
+  try {
+    status("Preparing Excel backup…");
+    const xlsx = await excelLibrary();
+    const book = xlsx.utils.book_new();
+    const main = xlsx.utils.aoa_to_sheet([excelHeader,...items.map(item => fields.map(field => item[field]))]);
+    main["!cols"] = [38,38,24,20,14,12,13,30,40,14].map(wch => ({wch}));
+    const subRows = items.flatMap(item => item.subtasks.map(sub => [item.id,sub.id,sub.title,sub.done]));
+    const subs = xlsx.utils.aoa_to_sheet([subHeader,...subRows]);
+    subs["!cols"] = [38,38,48,14].map(wch => ({wch}));
+    xlsx.utils.book_append_sheet(book,main,"Planner Backup");
+    xlsx.utils.book_append_sheet(book,subs,"Subtasks");
+    download(xlsx.write(book,{bookType:"xlsx",type:"array"}),
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx");
+    status("Excel backup ready.");
+  } catch (error) {
+    status(error.message);
+  }
+};
+
+function booleanCell(value) {
+  const text = String(value).trim().toLowerCase();
+  if (text === "true" || text === "1") return true;
+  if (text === "false" || text === "0") return false;
+  throw Error("A Completed cell must contain TRUE or FALSE.");
+}
+
+async function readExcel(file) {
+  const xlsx = await excelLibrary();
+  const workbook = xlsx.read(await file.arrayBuffer(),{type:"array"});
+  function readTable(name,expected) {
+    const sheet = workbook.Sheets[name];
+    if (!sheet) throw Error(`The workbook needs a ${name} sheet.`);
+    const [header,...rows] = xlsx.utils.sheet_to_json(sheet,{header:1,raw:true,defval:"",blankrows:false});
+    if (!header || !expected.every((label,i) => header[i] === label)) {
+      throw Error(`The ${name} headers do not match a planner backup.`);
+    }
+    return {header,rows};
+  }
+
+  const {header,rows} = readTable("Planner Backup",excelHeader);
+  const items = rows.map(row => {
+    const item = Object.fromEntries(fields.map((field,i) => [field,row[i] ?? ""]));
+    if (typeof item.date === "number") {
+      const parsed = xlsx.SSF.parse_date_code(item.date,{date1904:Boolean(workbook.Workbook?.WBProps?.date1904)});
+      if (!parsed) throw Error("Invalid Excel date.");
+      item.date = [parsed.y,parsed.m,parsed.d].map((value,i) => String(value).padStart(i ? 2 : 4,"0")).join("-");
+    }
+    if (typeof item.time === "number" && item.time >= 0 && item.time < 1) {
+      const minutes = Math.min(1439,Math.floor(item.time*1440+0.000001));
+      item.time = [Math.floor(minutes/60),minutes%60].map(value => String(value).padStart(2,"0")).join(":");
+    }
+    item.done = booleanCell(item.done);
+    item.subtasks = header[10] === "Subtasks" && row[10] ? JSON.parse(row[10]) : [];
+    return item;
+  });
+  if (workbook.Sheets.Subtasks) {
+    const byId = new Map(items.map(item => [item.id,item]));
+    const {rows:subRows} = readTable("Subtasks",subHeader);
+    for (const [id,subId,title,done] of subRows) {
+      const parent = byId.get(id);
+      if (!parent || !Array.isArray(parent.subtasks)) throw Error("A subtask has an invalid parent item.");
+      parent.subtasks.push({id:subId,title,done:booleanCell(done)});
+    }
+  }
+  return pack(items);
+}
+
+$("restore").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  try {
+    if (file.size > 25000000) throw Error("The backup is too large.");
+    if (!/\.(json|xlsx)$/i.test(file.name)) throw Error("Choose a JSON or XLSX backup.");
+    status("Reading backup…");
+    const raw = /\.xlsx$/i.test(file.name) ? await readExcel(file) : JSON.parse(await file.text());
+    const incoming = validate(raw);
+    if (confirm(`Restore ${incoming.length} items? This replaces your current planner data.`)) {
+      if (commit(incoming,"Backup restored.",true)) switchView("all");
+    } else {
+      status("Restore canceled.");
+    }
+  } catch (error) {
+    status("Could not restore backup. "+error.message);
+  }
+};
+
+setupForm(newForm,true);
+setupForm(editForm,false);
+options($("typeFilter"),[["All types",""],...types.map(type => [type,type])],"");
+for (const [key,label] of Object.entries(views)) {
+  const control = button(label,() => switchView(key));
+  control.dataset.view = key;
+  $("views").append(control);
+}
+$("close").onclick = () => editor.close();
+$("search").oninput = render;
+$("areaFilter").onchange = $("typeFilter").onchange = render;
+$("chartMode").onchange = () => { chartFilter = null; render(); };
+$("prev").onclick = () => { month.setMonth(month.getMonth()-1); render(); };
+$("next").onclick = () => { month.setMonth(month.getMonth()+1); render(); };
+
+window.addEventListener("storage",event => {
+  if (event.key !== storageKey && event.key !== null) return;
+  if (editor.open) editor.close();
+  readStorage();
+  render();
+});
+let currentDay = dateKey(new Date());
+function refreshDay() {
+  const day = dateKey(new Date());
+  if (day === currentDay) return;
+  if (newForm.elements.date.value === currentDay && !newForm.elements.title.value.trim()) {
+    newForm.elements.date.value = day;
+  }
+  currentDay = day;
+  render();
+}
+window.addEventListener("focus",refreshDay);
+setInterval(refreshDay,30000);
+
+readStorage();
+resetForm(newForm);
+render();
+</script>
+</body>
+</html>
