@@ -108,6 +108,7 @@ dialog::backdrop { background: #251a348c; }
   .chart { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .donut { max-width: 192px; }
 }
+.item .area-chip { background: hsl(var(--area-hue) 65% 92%); color: hsl(var(--area-hue) 58% 25%); }
 </style>
 </head>
 <body>
@@ -221,7 +222,7 @@ dialog::backdrop { background: #251a348c; }
 const $ = id => document.getElementById(id);
 const storageKey = "dreamlab.mi-agenda.v1";
 const appName = "DreamLab Mi Agenda";
-const defaultAreas = ["Work","Magina","Family","Personal","Health"];
+const defaultAreas = ["Work","Family","Personal","Health"];
 const types = ["Task","Medical appointment","Commitment"];
 const legacyAreas = new Map([["Trabajo","Work"],["Familia","Family"],["Salud","Health"]]);
 const legacyTypes = new Map([["Tarea","Task"],["Turno médico","Medical appointment"],["Compromiso","Commitment"]]);
@@ -597,6 +598,21 @@ function updateItem(id,update,message) {
   return commit(items.map(item => item.id === id ? update(item) : item),message);
 }
 
+const areaHues = new Map([["work",215],["family",145],["personal",270],["health",345]]);
+
+function areaChip(area) {
+  const key = normalize(area.trim());
+  let hue = areaHues.get(key);
+  if (hue === undefined) {
+    let hash = 0;
+    for (const char of key) hash = (Math.imul(hash,31) + char.codePointAt(0)) >>> 0;
+    hue = hash % 360;
+  }
+  const chip = el("span",area,"chip area-chip");
+  chip.style.setProperty("--area-hue",String(hue));
+  return chip;
+}
+
 function itemRow(item) {
   const row = el("article",undefined,"item"+(item.done ? " done" : ""));
   row.dataset.id = item.id;
@@ -604,7 +620,7 @@ function itemRow(item) {
   const info = el("div");
   const meta = el("div",undefined,"flex meta");
   const date = item.date ? pretty(fromKey(item.date),{month:"short",day:"numeric",year:"numeric"}) : "No date";
-  meta.append(el("span",item.area,"chip"),el("span",item.kind),el("span",date+(item.time ? " · "+item.time : "")));
+  meta.append(areaChip(item.area),el("span",item.kind),el("span",date+(item.time ? " · "+item.time : "")));
   if (item.priority === "High") meta.append(el("strong","High priority","danger"));
   info.append(el("h3",item.title),meta);
   if (item.place) info.append(el("p",item.place,"notes muted"));
