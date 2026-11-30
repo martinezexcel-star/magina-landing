@@ -109,6 +109,16 @@ dialog::backdrop { background: #251a348c; }
   .donut { max-width: 192px; }
 }
 .item .area-chip { background: hsl(var(--area-hue) 65% 92%); color: hsl(var(--area-hue) 58% 25%); }
+.toast {
+  position: fixed; z-index: 100; inset: max(12px, env(safe-area-inset-top)) 12px auto auto;
+  width: min(390px, calc(100% - 24px)); margin: 0; padding: 10px 12px 10px 16px;
+  display: flex; align-items: center; gap: 10px; border: 1px solid var(--line);
+  border-inline-start: 5px solid var(--accent); border-radius: 12px;
+  background: white; color: var(--ink); box-shadow: 0 8px 30px #2b223740;
+}
+.toast[data-kind="error"] { border-inline-start-color: #94284c; }
+.toast p { flex: 1; overflow-wrap: anywhere; }
+.toast button { flex: none; }
 </style>
 </head>
 <body>
@@ -125,7 +135,6 @@ dialog::backdrop { background: #251a348c; }
     <form id="newForm"></form>
   </section>
 
-  <p id="status" role="status"></p>
 
   <section class="panel" aria-labelledby="chartTitle">
     <div class="flex spread">
@@ -196,7 +205,6 @@ dialog::backdrop { background: #251a348c; }
     <p id="backupInfo" class="muted" role="status"></p>
     <input id="file" type="file" accept=".json,.xlsx" hidden>
     <small>Planner data is stored in this browser. A backup file stays on your device. Excel tools require an internet connection.</small>
-    <p id="backupStatus" role="status"></p>
   </section>
 </main>
 
@@ -229,9 +237,12 @@ dialog::backdrop { background: #251a348c; }
     <div class="subfields"></div>
     <button class="add-sub" type="button">＋ Add subtask</button>
   </details>
-  <p class="error danger" role="alert"></p>
 </template>
 
+<div id="toast" class="toast" hidden>
+  <p id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></p>
+  <button id="dismissToast" type="button" aria-label="Dismiss notification">✕</button>
+</div>
 <script>
 "use strict";
 
@@ -278,9 +289,27 @@ const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const normalize = value => value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random().toString(36).slice(2);
 const pack = records => ({app:appName,version:2,items:records});
-function status(message) {
-  $("status").textContent = message;
+let toastTimer;
+function dismissToast() {
+  clearTimeout(toastTimer);
+  $("toast").hidden = true;
+  $("toastMessage").textContent = "";
 }
+function status(message,kind = "info") {
+  if (!message) return;
+  const toast = $("toast");
+  const container = editor.open ? editor : document.body;
+  if (toast.parentElement !== container) container.append(toast);
+  clearTimeout(toastTimer);
+  toast.dataset.kind = kind;
+  toast.hidden = false;
+  $("toastMessage").textContent = message;
+  if (kind !== "error") toastTimer = setTimeout(dismissToast,6500);
+}
+$("dismissToast").onclick = dismissToast;
+editor.addEventListener("close",() => {
+  if (!editor.open && $("toast").parentElement === editor) document.body.append($("toast"));
+});
 
 function el(tag,text,className) {
   const node = document.createElement(tag);
@@ -350,18 +379,18 @@ function readStorage() {
     storageError = false;
   } catch {
     storageError = true;
-    status("Saved data could not be read. Restore a valid backup to recover it.");
+    status("Saved data could not be read. Restore a valid backup to recover it.","error");
   }
 }
 function commit(records,message,restoring = false) {
   if (storageError && !restoring) {
-    status("Restore a valid backup before editing your planner.");
+    status("Restore a valid backup before editing your planner.","error");
     return false;
   }
   try {
     localStorage.setItem(storageKey,JSON.stringify(pack(records)));
   } catch {
-    status("The browser could not save your changes.");
+    status("The browser could not save your changes.","error");
     return false;
   }
   items = records;
@@ -380,7 +409,7 @@ function formAreas(form,value = form.elements.area.value) {
 function subtaskField(form,sub,focus = false) {
   const rows = form.querySelector(".subfields");
   if (rows.children.length >= 100) {
-    form.querySelector(".error").textContent = "You can add up to 100 subtasks per item.";
+    status("You can add up to 100 subtasks per item.","error");
     return;
   }
   const row = el("div",undefined,"subedit");
@@ -432,7 +461,6 @@ function setupForm(form,isNew) {
 
 function resetForm(form,item) {
   form.reset();
-  form.querySelector(".error").textContent = "";
   form.querySelector(".subfields").replaceChildren();
   form.querySelector("details").open = Boolean(item);
   formAreas(form,item?.area ?? "Personal");
@@ -453,22 +481,20 @@ function openEditor(item,addSubtask = false) {
 }
 
 function saveItem(form,isNew) {
-  const error = form.querySelector(".error");
-  error.textContent = "";
   const input = Object.fromEntries([...new FormData(form)].map(([key,value]) => [key,value.trim()]));
   const area = input.area || input.custom;
   if (!input.title || !area || (input.date && !validDate(input.date)) ||
       (input.time && (!input.date || !validTime(input.time)))) {
-    error.textContent = "Enter a title and area. Add a valid date if you specify a time.";
+    status("Enter a title and area. Add a valid date if you specify a time.","error");
     return;
   }
   if (!validStartDate(input.startDate,input.date)) {
-    error.textContent = "Enter a valid start date on or before the due date.";
+    status("Enter a valid start date on or before the due date.","error");
     return;
   }
   const previous = isNew ? null : items.find(item => item.id === editingId);
   if (!isNew && !previous) {
-    error.textContent = "This item is no longer in the planner.";
+    status("This item is no longer in the planner.","error");
     return;
   }
   const subtasks = Array.from(form.querySelector(".subfields").children,row => ({
@@ -480,10 +506,7 @@ function saveItem(form,isNew) {
     startDate:input.startDate,date:input.date,time:input.time,priority:input.priority,place:input.place,
     notes:input.notes,done:previous?.done ?? false,subtasks};
   const next = isNew ? [...items,item] : items.map(entry => entry.id === item.id ? item : entry);
-  if (!commit(next,isNew ? "Item added." : "Changes saved.")) {
-    error.textContent = $("status").textContent;
-    return;
-  }
+  if (!commit(next,isNew ? "Item added." : "Changes saved.")) return;
   if (!isNew) {
     editor.close();
     return;
@@ -793,9 +816,6 @@ function excelLibrary() {
   return excelPromise;
 }
 
-function backupStatus(message) {
-  $("backupStatus").textContent = message;
-}
 function download(data,type,extension) {
   const url = URL.createObjectURL(new Blob([data],{type}));
   const link = el("a");
@@ -808,8 +828,9 @@ function download(data,type,extension) {
 }
 
 $("exportJson").onclick = () => {
-  if (storageError) return backupStatus("There is no readable data to back up.");
+  if (storageError) return status("There is no readable data to back up.","error");
   download(JSON.stringify(pack(items),null,2),"application/json",".json");
+  status("JSON backup download started.");
   markBackupPending(false);
   if (!autoBackupSupported) backupFallback();
   else queueBackup(() => syncBackup(false));
@@ -830,13 +851,13 @@ async function excelBackup(records) {
 }
 
 $("exportExcel").onclick = async () => {
-  if (storageError) return backupStatus("There is no readable data to back up.");
+  if (storageError) return status("There is no readable data to back up.","error");
   try {
-    backupStatus("Preparing Excel backup…");
+    status("Preparing Excel backup…");
     download(await excelBackup(items),excelType,".xlsx");
-    backupStatus("Excel backup ready.");
+    status("Excel backup ready.");
   } catch (error) {
-    backupStatus(error.message);
+    status(error.message,"error");
   }
 };
 
@@ -852,7 +873,7 @@ function offerDownload(file) {
 }
 async function shareBackupFile(file) {
   offerDownload(file);
-  backupStatus("");
+  status("");
   const payload = {files:[file]};
   try {
     if (navigator.share && navigator.canShare?.(payload)) {
@@ -862,7 +883,8 @@ async function shareBackupFile(file) {
   } catch (error) {
     if (error.name === "AbortError") return;
   }
-  backupStatus("Sharing is unavailable for this file. Download it to attach it manually.");
+  downloadBackupFile(file);
+  status("Download started. In WhatsApp, attach the file from Downloads as a document.");
 }
 $("shareBackup").onclick = () => {
   const options = $("shareOptions");
@@ -870,29 +892,34 @@ $("shareBackup").onclick = () => {
   $("shareBackup").setAttribute("aria-expanded",String(!options.hidden));
 };
 $("shareJson").onclick = () => {
-  if (storageError) return backupStatus("There is no readable data to back up.");
+  if (storageError) return status("There is no readable data to back up.","error");
   shareBackupFile(makeBackupFile(JSON.stringify(pack(items),null,2),"application/json",".json"));
 };
 $("prepareExcel").onclick = async () => {
-  if (storageError) return backupStatus("There is no readable data to back up.");
+  if (storageError) return status("There is no readable data to back up.","error");
   const control = $("prepareExcel");
   control.disabled = true;
   $("shareExcel").hidden = true;
   try {
-    backupStatus("Preparing Excel backup…");
+    status("Preparing Excel backup…");
     preparedExcel = makeBackupFile(await excelBackup(items),excelType,".xlsx");
     offerDownload(preparedExcel);
     $("shareExcel").hidden = false;
-    backupStatus("Excel backup ready to share or download.");
+    status("Excel backup ready to share or download.");
   } catch (error) {
-    backupStatus(error.message);
+    status(error.message,"error");
   } finally {
     control.disabled = false;
   }
 };
 $("shareExcel").onclick = () => shareBackupFile(preparedExcel);
+function downloadBackupFile(file) {
+  download(file,file.type,file.type === excelType ? ".xlsx" : ".json");
+}
 $("downloadShared").onclick = () => {
-  if (fileToDownload) download(fileToDownload,fileToDownload.type,fileToDownload.type === excelType ? ".xlsx" : ".json");
+  if (!fileToDownload) return;
+  downloadBackupFile(fileToDownload);
+  status("Backup download started.");
 };
 
 function booleanCell(value) {
@@ -979,7 +1006,8 @@ function markBackupPending(pending) {
   }
 }
 
-function backupMessage(message,lastSaved = 0) {
+function backupMessage(message,lastSaved = 0,notice) {
+  if (notice && $("backupInfo").textContent !== message) status(message,notice);
   $("backupInfo").textContent = message +
     (lastSaved ? " Last successful backup: " + new Date(lastSaved).toLocaleString() + "." : "");
 }
@@ -997,7 +1025,7 @@ function backupFallback() {
 function queueBackup(action) {
   backupQueue = backupQueue.then(() => navigator.locks
     ? navigator.locks.request(storageKey + ".fileBackup",action)
-    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again."));
+    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again.",0,"error"));
   return backupQueue;
 }
 
@@ -1007,7 +1035,7 @@ function showBackupControls(handle,needsPermission = false) {
   $("disableBackup").hidden = !handle;
 }
 
-async function syncBackup(write) {
+async function syncBackup(write,notify = false) {
   const handle = await backupSetting("read");
   showBackupControls(handle);
   if (!handle) {
@@ -1016,13 +1044,13 @@ async function syncBackup(write) {
   }
   if (await handle.queryPermission({mode:"readwrite"}) !== "granted") {
     showBackupControls(handle,true);
-    backupMessage("Automatic backup is paused. Select Resume backup or use Export JSON.");
+    backupMessage("Automatic backup is paused. Select Resume backup or use Export JSON.",0,"error");
     return;
   }
 
   const saved = localStorage.getItem(storageKey);
   if (saved === null || storageError) {
-    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.");
+    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.",0,"error");
     return;
   }
   const contents = JSON.stringify(pack(validate(JSON.parse(saved))),null,2);
@@ -1046,6 +1074,7 @@ async function syncBackup(write) {
   }
   if (localStorage.getItem(storageKey) === saved) markBackupPending(false);
   backupMessage("Automatic JSON backup is on.",Date.now());
+  if (notify) status("Automatic JSON backup saved.");
 }
 
 function scheduleBackup() {
@@ -1057,7 +1086,7 @@ function scheduleBackup() {
 $("chooseBackup").hidden = !autoBackupSupported;
 $("chooseBackup").onclick = async () => {
   if (storageError || localStorage.getItem(storageKey) === null) {
-    backupMessage("Add an item or restore your data before choosing an automatic backup file.");
+    backupMessage("Add an item or restore your data before choosing an automatic backup file.",0,"error");
     return;
   }
   try {
@@ -1067,10 +1096,10 @@ $("chooseBackup").onclick = async () => {
     });
     queueBackup(async () => {
       await backupSetting("save",handle);
-      await syncBackup(true);
+      await syncBackup(true,true);
     });
   } catch (error) {
-    if (error.name !== "AbortError") backupMessage("Could not choose a backup file. You can use Export JSON.");
+    if (error.name !== "AbortError") backupMessage("Could not choose a backup file. You can use Export JSON.",0,"error");
   }
 };
 
@@ -1079,10 +1108,10 @@ $("resumeBackup").onclick = async () => {
     const handle = await backupSetting("read");
     if (!handle) return backupFallback();
     if (await handle.requestPermission({mode:"readwrite"}) === "granted") {
-      queueBackup(() => syncBackup(true));
-    } else backupMessage("Automatic backup is paused. Use Export JSON or grant permission to resume.");
+      queueBackup(() => syncBackup(true,true));
+    } else backupMessage("Automatic backup is paused. Use Export JSON or grant permission to resume.",0,"error");
   } catch {
-    backupMessage("Could not resume automatic backup. Choose a backup file again or use Export JSON.");
+    backupMessage("Could not resume automatic backup. Choose a backup file again or use Export JSON.",0,"error");
   }
 };
 
@@ -1090,6 +1119,7 @@ $("disableBackup").onclick = () => queueBackup(async () => {
   await backupSetting("remove");
   showBackupControls(null);
   backupFallback();
+  status("Automatic JSON backup turned off.");
 });
 
 $("restore").onclick = () => $("file").click();
@@ -1100,16 +1130,16 @@ $("file").onchange = async () => {
   try {
     if (file.size > 25000000) throw Error("The backup is too large.");
     if (!/\.(json|xlsx)$/i.test(file.name)) throw Error("Choose a JSON or XLSX backup.");
-    backupStatus("Reading backup…");
+    status("Reading backup…");
     const raw = /\.xlsx$/i.test(file.name) ? await readExcel(file) : JSON.parse(await file.text());
     const incoming = validate(raw);
     if (confirm(`Restore ${incoming.length} items? This replaces your current planner data.`)) {
       if (commit(incoming,"Backup restored.",true)) switchView("all");
     } else {
-      backupStatus("Restore canceled.");
+      status("Restore canceled.");
     }
   } catch (error) {
-    backupStatus("Could not restore backup. "+error.message);
+    status("Could not restore backup. "+error.message,"error");
   }
 };
 
