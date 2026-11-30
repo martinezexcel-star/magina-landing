@@ -190,17 +190,12 @@ dialog::backdrop { background: #251a348c; }
     <div class="flex">
       <button id="exportJson" type="button">Export JSON</button>
       <button id="exportExcel" type="button">Export Excel</button>
-      <button id="shareBackup" type="button" aria-controls="shareOptions" aria-expanded="false">Share backup</button>
+      <button id="exportPdf" type="button">Export to PDF</button>
+      <button id="sharePdf" type="button">Share PDF</button>
       <button id="restore" type="button">Restore backup</button>
       <button id="chooseBackup" type="button" hidden>Enable automatic JSON backup</button>
       <button id="resumeBackup" type="button" hidden>Resume backup</button>
       <button id="disableBackup" type="button" hidden>Turn off automatic backup</button>
-    </div>
-    <div id="shareOptions" class="flex" hidden>
-      <button id="shareJson" type="button">Share JSON</button>
-      <button id="prepareExcel" type="button">Prepare Excel</button>
-      <button id="shareExcel" type="button" hidden>Share Excel</button>
-      <button id="downloadShared" type="button" hidden>Download file</button>
     </div>
     <p id="backupInfo" class="muted" role="status"></p>
     <input id="file" type="file" accept=".json,.xlsx" hidden>
@@ -861,66 +856,116 @@ $("exportExcel").onclick = async () => {
   }
 };
 
-let fileToDownload;
-let preparedExcel;
-function makeBackupFile(data,type,extension) {
-  return new File([data],"DreamLab-Planner-Backup-"+dateKey(new Date())+extension,{type});
-}
-function offerDownload(file) {
-  fileToDownload = file;
-  $("downloadShared").hidden = false;
-  $("downloadShared").textContent = file.type === excelType ? "Download Excel file" : "Download JSON file";
-}
-async function shareBackupFile(file) {
-  offerDownload(file);
-  status("");
-  const payload = {files:[file]};
-  try {
-    if (navigator.share && navigator.canShare?.(payload)) {
-      await navigator.share(payload);
-      return;
-    }
-  } catch (error) {
-    if (error.name === "AbortError") return;
+let pdfLibraryPromise;
+function loadPdfLibrary() {
+  if (window.jspdf?.jsPDF) return Promise.resolve();
+  if (!pdfLibraryPromise) {
+    pdfLibraryPromise = new Promise((resolve,reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.3/jspdf.umd.min.js";
+      script.onload = () => window.jspdf?.jsPDF ? resolve() : reject(Error("The PDF tool could not be loaded."));
+      script.onerror = () => {
+        script.remove();
+        reject(Error("The PDF tool could not be loaded. Check your internet connection and try again."));
+      };
+      document.head.append(script);
+    }).catch(error => {
+      pdfLibraryPromise = undefined;
+      throw error;
+    });
   }
-  downloadBackupFile(file);
-  status("Download started. In WhatsApp, attach the file from Downloads as a document.");
+  return pdfLibraryPromise;
 }
-$("shareBackup").onclick = () => {
-  const options = $("shareOptions");
-  options.hidden = !options.hidden;
-  $("shareBackup").setAttribute("aria-expanded",String(!options.hidden));
-};
-$("shareJson").onclick = () => {
-  if (storageError) return status("There is no readable data to back up.","error");
-  shareBackupFile(makeBackupFile(JSON.stringify(pack(items),null,2),"application/json",".json"));
-};
-$("prepareExcel").onclick = async () => {
-  if (storageError) return status("There is no readable data to back up.","error");
-  const control = $("prepareExcel");
-  control.disabled = true;
-  $("shareExcel").hidden = true;
+
+function agendaPdf() {
+  const pdf = new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  const left = 16, width = 178;
+  let y = 20;
+  function line(text,size = 10,bold = false,indent = 0) {
+    pdf.setFont("helvetica",bold ? "bold" : "normal");
+    pdf.setFontSize(size);
+    const step = size * 0.48;
+    for (const segment of pdf.splitTextToSize(text,width-indent)) {
+      if (y > 280) {
+        pdf.addPage();
+        y = 20;
+      }
+      pdf.text(segment,left+indent,y);
+      y += step;
+    }
+  }
+  line("DreamLab Personal Agenda",20,true);
+  line(pretty(new Date(),{year:"numeric",month:"long",day:"numeric"}));
+  const sections = [["Open items",items.filter(item => !item.done)],["Completed items",items.filter(item => item.done)]];
+  for (const [heading,entries] of sections) {
+    y += 5;
+    line(heading,14,true);
+    if (!entries.length) line("No items.");
+    entries.sort((a,b) => (a.date || a.startDate || "~").localeCompare(b.date || b.startDate || "~"));
+    for (const item of entries) {
+      if (y > 263) {
+        pdf.addPage();
+        y = 20;
+      }
+      line(item.title,12,true);
+      line([item.area,item.kind,item.priority === "High" ? "High priority" : "",
+        item.startDate ? "Starts " + item.startDate : "",
+        item.date ? "Due " + item.date + (item.time ? " " + item.time : "") : ""].filter(Boolean).join("  |  "));
+      if (item.place) line(item.place);
+      if (item.notes) line(item.notes);
+      for (const sub of item.subtasks) line((sub.done ? "[x] " : "[ ] ") + sub.title,10,false,4);
+      y += 4;
+    }
+  }
+  const pages = pdf.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    pdf.setPage(page);
+    pdf.setFontSize(9);
+    pdf.text(page + " / " + pages,194,289,{align:"right"});
+  }
+  return pdf;
+}
+
+function pdfFilename() {
+  return "DreamLab-Personal-Agenda-" + dateKey(new Date()) + ".pdf";
+}
+
+$("exportPdf").onclick = async () => {
+  if (storageError) return status("There is no readable agenda data to export.","error");
   try {
-    status("Preparing Excel backup…");
-    preparedExcel = makeBackupFile(await excelBackup(items),excelType,".xlsx");
-    offerDownload(preparedExcel);
-    $("shareExcel").hidden = false;
-    status("Excel backup ready to share or download.");
+    await loadPdfLibrary();
+    agendaPdf().save(pdfFilename());
+    status("PDF download started.");
   } catch (error) {
     status(error.message,"error");
-  } finally {
-    control.disabled = false;
   }
 };
-$("shareExcel").onclick = () => shareBackupFile(preparedExcel);
-function downloadBackupFile(file) {
-  download(file,file.type,file.type === excelType ? ".xlsx" : ".json");
-}
-$("downloadShared").onclick = () => {
-  if (!fileToDownload) return;
-  downloadBackupFile(fileToDownload);
-  status("Backup download started.");
+
+$("sharePdf").onclick = async () => {
+  if (storageError) return status("There is no readable agenda data to share.","error");
+  if (!navigator.share || !navigator.canShare) {
+    return status("This browser cannot share PDF files. Use Export to PDF to download a copy.","error");
+  }
+  try {
+    if (!window.jspdf?.jsPDF) {
+      status("Preparing the PDF tool…");
+      await loadPdfLibrary();
+      status("PDF tool ready. Select Share PDF again to open the sharing menu.");
+      return;
+    }
+    const file = new File([agendaPdf().output("blob")],pdfFilename(),{type:"application/pdf"});
+    const payload = {files:[file]};
+    if (!navigator.canShare(payload)) {
+      return status("This device cannot share PDF files from the agenda. Use Export to PDF.","error");
+    }
+    await navigator.share(payload);
+  } catch (error) {
+    if (error.name !== "AbortError") status("Could not share the PDF. " + error.message,"error");
+  }
 };
+
+$("sharePdf").addEventListener("pointerenter",() => { if (navigator.share) loadPdfLibrary().catch(() => {}); });
+$("sharePdf").addEventListener("focus",() => { if (navigator.share) loadPdfLibrary().catch(() => {}); });
 
 function booleanCell(value) {
   const text = String(value).trim().toLowerCase();
