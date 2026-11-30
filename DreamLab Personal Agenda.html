@@ -125,21 +125,7 @@ dialog::backdrop { background: #251a348c; }
     <form id="newForm"></form>
   </section>
 
-  <section class="panel" aria-labelledby="backupTitle">
-    <h2 id="backupTitle">Backups</h2>
-    <div class="flex">
-      <button id="exportJson" type="button">Export JSON</button>
-      <button id="exportExcel" type="button">Export Excel</button>
-      <button id="restore" type="button">Restore backup</button>
-      <button id="chooseBackup" type="button" hidden>Enable automatic JSON backup</button>
-      <button id="resumeBackup" type="button" hidden>Resume backup</button>
-      <button id="disableBackup" type="button" hidden>Turn off automatic backup</button>
-    </div>
-    <p id="backupInfo" class="muted" role="status"></p>
-    <input id="file" type="file" accept=".json,.xlsx" hidden>
-    <small>Planner data is stored in this browser. A backup file stays on your device. Excel tools require an internet connection.</small>
-    <p id="status" role="status"></p>
-  </section>
+  <p id="status" role="status"></p>
 
   <section class="panel" aria-labelledby="chartTitle">
     <div class="flex spread">
@@ -190,6 +176,28 @@ dialog::backdrop { background: #251a348c; }
   </div>
 
 
+  <section class="panel" aria-labelledby="backupTitle">
+    <h2 id="backupTitle">Backups</h2>
+    <div class="flex">
+      <button id="exportJson" type="button">Export JSON</button>
+      <button id="exportExcel" type="button">Export Excel</button>
+      <button id="shareBackup" type="button" aria-controls="shareOptions" aria-expanded="false">Share backup</button>
+      <button id="restore" type="button">Restore backup</button>
+      <button id="chooseBackup" type="button" hidden>Enable automatic JSON backup</button>
+      <button id="resumeBackup" type="button" hidden>Resume backup</button>
+      <button id="disableBackup" type="button" hidden>Turn off automatic backup</button>
+    </div>
+    <div id="shareOptions" class="flex" hidden>
+      <button id="shareJson" type="button">Share JSON</button>
+      <button id="prepareExcel" type="button">Prepare Excel</button>
+      <button id="shareExcel" type="button" hidden>Share Excel</button>
+      <button id="downloadShared" type="button" hidden>Download file</button>
+    </div>
+    <p id="backupInfo" class="muted" role="status"></p>
+    <input id="file" type="file" accept=".json,.xlsx" hidden>
+    <small>Planner data is stored in this browser. A backup file stays on your device. Excel tools require an internet connection.</small>
+    <p id="backupStatus" role="status"></p>
+  </section>
 </main>
 
 <dialog id="editor" aria-labelledby="editHeading">
@@ -212,6 +220,7 @@ dialog::backdrop { background: #251a348c; }
     <div class="form-grid">
       <label>Type<select name="kind"><option>Task</option><option>Medical appointment</option><option>Commitment</option></select></label>
       <label>Priority<select name="priority"><option>Normal</option><option>High</option></select></label>
+      <label>Start date (optional)<input name="startDate" type="date" min="0001-01-01" max="9999-12-31"></label>
       <label>Time<input name="time" type="time"></label>
       <label>Location or link<input name="place" maxlength="300"></label>
       <label class="full">Notes<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
@@ -233,7 +242,7 @@ const defaultAreas = ["Work","Family","Personal","Health"];
 const types = ["Task","Medical appointment","Commitment"];
 const legacyAreas = new Map([["Trabajo","Work"],["Familia","Family"],["Salud","Health"]]);
 const legacyTypes = new Map([["Tarea","Task"],["Turno médico","Medical appointment"],["Compromiso","Commitment"]]);
-const views = {today:"Today",week:"Next 7 days",late:"Overdue",all:"All open",undated:"No date",done:"Completed"};
+const views = {today:"Today",starts:"Starts today",week:"Next 7 days",late:"Overdue",all:"All open",undated:"No date",done:"Completed"};
 const fields = ["id","title","kind","area","date","time","priority","place","notes","done"];
 const excelHeader = ["ID","Title","Type","Area","Date","Time","Priority","Location or link","Notes","Completed"];
 const subHeader = ["Item ID","Subtask ID","Title","Completed"];
@@ -261,6 +270,9 @@ function pretty(date,options) {
 function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith("0000") &&
     Number.isFinite(+fromKey(value)) && dateKey(fromKey(value)) === value;
+}
+function validStartDate(start,due) {
+  return start === "" || (typeof start === "string" && validDate(start) && (!due || start <= due));
 }
 const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 const normalize = value => value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
@@ -304,6 +316,8 @@ function validate(data) {
     if (limits.some((max,i) => typeof item[fields[i]] !== "string" || item[fields[i]].length > max)) {
       throw Error("Invalid item fields.");
     }
+    item.startDate = raw.startDate === undefined ? "" : raw.startDate;
+    if (!validStartDate(item.startDate,item.date)) throw Error("Invalid start date.");
     item.area = legacyAreas.get(item.area) ?? item.area;
     item.kind = legacyTypes.get(item.kind) ?? item.kind;
     if (item.priority === "Alta") item.priority = "High";
@@ -424,6 +438,7 @@ function resetForm(form,item) {
   formAreas(form,item?.area ?? "Personal");
   if (item) {
     for (const field of fields.slice(1,-1)) form.elements[field].value = item[field];
+    form.elements.startDate.value = item.startDate;
     item.subtasks.forEach(sub => subtaskField(form,sub));
   } else {
     form.elements.date.value = view === "day" ? selectedDay : dateKey(new Date());
@@ -447,6 +462,10 @@ function saveItem(form,isNew) {
     error.textContent = "Enter a title and area. Add a valid date if you specify a time.";
     return;
   }
+  if (!validStartDate(input.startDate,input.date)) {
+    error.textContent = "Enter a valid start date on or before the due date.";
+    return;
+  }
   const previous = isNew ? null : items.find(item => item.id === editingId);
   if (!isNew && !previous) {
     error.textContent = "This item is no longer in the planner.";
@@ -458,7 +477,7 @@ function saveItem(form,isNew) {
     done:row.querySelector('input[type="checkbox"]').checked
   })).filter(sub => sub.title);
   const item = {id:previous?.id ?? uid(),title:input.title,kind:input.kind,area,
-    date:input.date,time:input.time,priority:input.priority,place:input.place,
+    startDate:input.startDate,date:input.date,time:input.time,priority:input.priority,place:input.place,
     notes:input.notes,done:previous?.done ?? false,subtasks};
   const next = isNew ? [...items,item] : items.map(entry => entry.id === item.id ? item : entry);
   if (!commit(next,isNew ? "Item added." : "Changes saved.")) {
@@ -629,6 +648,7 @@ function itemRow(item) {
   const meta = el("div",undefined,"flex meta");
   const date = item.date ? pretty(fromKey(item.date),{month:"short",day:"numeric",year:"numeric"}) : "No date";
   meta.append(areaChip(item.area),el("span",item.kind),el("span",date+(item.time ? " · "+item.time : "")));
+  if (item.startDate) meta.append(el("span","Starts " + pretty(fromKey(item.startDate),{month:"short",day:"numeric",year:"numeric"})));
   if (item.priority === "High") meta.append(el("strong","High priority","danger"));
   info.append(el("h3",item.title),meta);
   if (item.place) info.append(el("p",item.place,"notes muted"));
@@ -694,6 +714,7 @@ function render() {
   const completed = items.filter(item => item.done);
   const matches = {
     today:item => item.date === today,
+    starts:item => item.startDate === today,
     week:item => dueGroup(item,today,end) === "Next 7 days",
     late:item => dueGroup(item,today,end) === "Overdue",
     undated:item => !item.date,
@@ -772,6 +793,9 @@ function excelLibrary() {
   return excelPromise;
 }
 
+function backupStatus(message) {
+  $("backupStatus").textContent = message;
+}
 function download(data,type,extension) {
   const url = URL.createObjectURL(new Blob([data],{type}));
   const link = el("a");
@@ -784,32 +808,91 @@ function download(data,type,extension) {
 }
 
 $("exportJson").onclick = () => {
-  if (storageError) return status("There is no readable data to back up.");
+  if (storageError) return backupStatus("There is no readable data to back up.");
   download(JSON.stringify(pack(items),null,2),"application/json",".json");
   markBackupPending(false);
   if (!autoBackupSupported) backupFallback();
   else queueBackup(() => syncBackup(false));
 };
 
+const excelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function excelBackup(records) {
+  const xlsx = await excelLibrary();
+  const book = xlsx.utils.book_new();
+  const main = xlsx.utils.aoa_to_sheet([[...excelHeader,"Start date"],...records.map(item => [...fields.map(field => item[field]),item.startDate])]);
+  main["!cols"] = [38,38,24,20,14,12,13,30,40,14,14].map(wch => ({wch}));
+  const subRows = records.flatMap(item => item.subtasks.map(sub => [item.id,sub.id,sub.title,sub.done]));
+  const subs = xlsx.utils.aoa_to_sheet([subHeader,...subRows]);
+  subs["!cols"] = [38,38,48,14].map(wch => ({wch}));
+  xlsx.utils.book_append_sheet(book,main,"Planner Backup");
+  xlsx.utils.book_append_sheet(book,subs,"Subtasks");
+  return xlsx.write(book,{bookType:"xlsx",type:"array"});
+}
+
 $("exportExcel").onclick = async () => {
-  if (storageError) return status("There is no readable data to back up.");
+  if (storageError) return backupStatus("There is no readable data to back up.");
   try {
-    status("Preparing Excel backup…");
-    const xlsx = await excelLibrary();
-    const book = xlsx.utils.book_new();
-    const main = xlsx.utils.aoa_to_sheet([excelHeader,...items.map(item => fields.map(field => item[field]))]);
-    main["!cols"] = [38,38,24,20,14,12,13,30,40,14].map(wch => ({wch}));
-    const subRows = items.flatMap(item => item.subtasks.map(sub => [item.id,sub.id,sub.title,sub.done]));
-    const subs = xlsx.utils.aoa_to_sheet([subHeader,...subRows]);
-    subs["!cols"] = [38,38,48,14].map(wch => ({wch}));
-    xlsx.utils.book_append_sheet(book,main,"Planner Backup");
-    xlsx.utils.book_append_sheet(book,subs,"Subtasks");
-    download(xlsx.write(book,{bookType:"xlsx",type:"array"}),
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx");
-    status("Excel backup ready.");
+    backupStatus("Preparing Excel backup…");
+    download(await excelBackup(items),excelType,".xlsx");
+    backupStatus("Excel backup ready.");
   } catch (error) {
-    status(error.message);
+    backupStatus(error.message);
   }
+};
+
+let fileToDownload;
+let preparedExcel;
+function makeBackupFile(data,type,extension) {
+  return new File([data],"DreamLab-Planner-Backup-"+dateKey(new Date())+extension,{type});
+}
+function offerDownload(file) {
+  fileToDownload = file;
+  $("downloadShared").hidden = false;
+  $("downloadShared").textContent = file.type === excelType ? "Download Excel file" : "Download JSON file";
+}
+async function shareBackupFile(file) {
+  offerDownload(file);
+  backupStatus("");
+  const payload = {files:[file]};
+  try {
+    if (navigator.share && navigator.canShare?.(payload)) {
+      await navigator.share(payload);
+      return;
+    }
+  } catch (error) {
+    if (error.name === "AbortError") return;
+  }
+  backupStatus("Sharing is unavailable for this file. Download it to attach it manually.");
+}
+$("shareBackup").onclick = () => {
+  const options = $("shareOptions");
+  options.hidden = !options.hidden;
+  $("shareBackup").setAttribute("aria-expanded",String(!options.hidden));
+};
+$("shareJson").onclick = () => {
+  if (storageError) return backupStatus("There is no readable data to back up.");
+  shareBackupFile(makeBackupFile(JSON.stringify(pack(items),null,2),"application/json",".json"));
+};
+$("prepareExcel").onclick = async () => {
+  if (storageError) return backupStatus("There is no readable data to back up.");
+  const control = $("prepareExcel");
+  control.disabled = true;
+  $("shareExcel").hidden = true;
+  try {
+    backupStatus("Preparing Excel backup…");
+    preparedExcel = makeBackupFile(await excelBackup(items),excelType,".xlsx");
+    offerDownload(preparedExcel);
+    $("shareExcel").hidden = false;
+    backupStatus("Excel backup ready to share or download.");
+  } catch (error) {
+    backupStatus(error.message);
+  } finally {
+    control.disabled = false;
+  }
+};
+$("shareExcel").onclick = () => shareBackupFile(preparedExcel);
+$("downloadShared").onclick = () => {
+  if (fileToDownload) download(fileToDownload,fileToDownload.type,fileToDownload.type === excelType ? ".xlsx" : ".json");
 };
 
 function booleanCell(value) {
@@ -835,10 +918,13 @@ async function readExcel(file) {
   const {header,rows} = readTable("Planner Backup",excelHeader);
   const items = rows.map(row => {
     const item = Object.fromEntries(fields.map((field,i) => [field,row[i] ?? ""]));
-    if (typeof item.date === "number") {
-      const parsed = xlsx.SSF.parse_date_code(item.date,{date1904:Boolean(workbook.Workbook?.WBProps?.date1904)});
+    const startDateIndex = header.indexOf("Start date");
+    item.startDate = startDateIndex < 0 ? "" : row[startDateIndex] ?? "";
+    for (const field of ["date","startDate"]) {
+      if (typeof item[field] !== "number") continue;
+      const parsed = xlsx.SSF.parse_date_code(item[field],{date1904:Boolean(workbook.Workbook?.WBProps?.date1904)});
       if (!parsed) throw Error("Invalid Excel date.");
-      item.date = [parsed.y,parsed.m,parsed.d].map((value,i) => String(value).padStart(i ? 2 : 4,"0")).join("-");
+      item[field] = [parsed.y,parsed.m,parsed.d].map((value,i) => String(value).padStart(i ? 2 : 4,"0")).join("-");
     }
     if (typeof item.time === "number" && item.time >= 0 && item.time < 1) {
       const minutes = Math.min(1439,Math.floor(item.time*1440+0.000001));
@@ -1014,16 +1100,16 @@ $("file").onchange = async () => {
   try {
     if (file.size > 25000000) throw Error("The backup is too large.");
     if (!/\.(json|xlsx)$/i.test(file.name)) throw Error("Choose a JSON or XLSX backup.");
-    status("Reading backup…");
+    backupStatus("Reading backup…");
     const raw = /\.xlsx$/i.test(file.name) ? await readExcel(file) : JSON.parse(await file.text());
     const incoming = validate(raw);
     if (confirm(`Restore ${incoming.length} items? This replaces your current planner data.`)) {
       if (commit(incoming,"Backup restored.",true)) switchView("all");
     } else {
-      status("Restore canceled.");
+      backupStatus("Restore canceled.");
     }
   } catch (error) {
-    status("Could not restore backup. "+error.message);
+    backupStatus("Could not restore backup. "+error.message);
   }
 };
 
