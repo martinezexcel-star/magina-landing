@@ -1303,7 +1303,7 @@ setInterval(refreshDay,30000);
 readStorage();
 resetForm(newForm);
 render();
-if (autoBackupSupported) queueBackup(() => syncBackup(false));
+if (autoBackupSupported) queueBackup(() => syncBackup(false,true),true);
 else backupFallback();
 </script>
 </body>
