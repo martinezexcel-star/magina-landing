@@ -1,0 +1,1314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DreamLab Personal Planner</title>
+<meta name="theme-color" content="#2c223c">
+<link rel="manifest" href="./dreamlab-personal-planner.webmanifest">
+<link rel="icon" href="./dreamlab-personal-planner-icon-192.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./dreamlab-personal-planner-icon-192.svg">
+<style>
+:root {
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  --ink: #2b2237;
+  --muted: #655974;
+  --accent: #633eaa;
+  --line: #e7dfee;
+  --paper: #f7f4fa;
+  --soft: #efe5fb;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+header { background: #2c223c; color: white; }
+.wrap { width: min(100%, 1180px); margin-inline: auto; padding: 16px clamp(12px, 4vw, 28px); }
+.brand { font-weight: 750; }
+.brand small { display: block; color: #dfcdeb; font-weight: 400; }
+main { display: grid; gap: 14px; }
+h1 { font: 500 clamp(2rem, 6vw, 3.2rem)/1.08 Georgia, serif; margin-block: 5px 9px; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; }
+small, .muted { color: var(--muted); }
+.hero { padding: clamp(17px, 4vw, 28px); border-radius: 18px; background: linear-gradient(110deg, #e9dcff, #f2eafa); }
+.panel { padding: clamp(11px, 3vw, 17px); border: 1px solid var(--line); border-radius: 15px; background: white; min-width: 0; }
+.flex { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.spread { justify-content: space-between; }
+button, input, select, textarea {
+  font: inherit; color: inherit; background: white; border: 1px solid var(--line);
+  border-radius: 9px; padding: 8px 10px; min-width: 0; min-height: 44px;
+}
+button { cursor: pointer; font-weight: 650; }
+button:hover:not(:disabled), button[aria-pressed="true"] { background: var(--soft); border-color: #a886d5; }
+button:disabled { cursor: default; color: var(--muted); }
+:focus-visible { outline: 3px solid #a185d1; outline-offset: 2px; }
+.primary { background: var(--accent); border-color: var(--accent); color: white; }
+.primary:hover:not(:disabled) { background: #4e2d87; }
+.danger { color: #94284c; }
+label { display: grid; gap: 4px; font-size: .88rem; font-weight: 650; min-width: 0; }
+label input, label select, label textarea { width: 100%; font-size: 1rem; }
+textarea { resize: vertical; }
+.quick, .form-grid, .filters { display: grid; gap: 8px; margin-top: 9px; }
+.quick { grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) minmax(130px, 1fr) auto; align-items: end; }
+.form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.full { grid-column: 1 / -1; }
+summary { cursor: pointer; padding-block: 9px; font-weight: 650; }
+.custom { margin-top: 8px; }
+.chart {
+  display: grid; grid-template-columns: minmax(160px, 230px) minmax(0, 360px);
+  gap: 16px 28px; align-items: center; justify-content: center; margin-top: 12px;
+}
+.donut { display: block; width: min(100%, 230px); height: auto; margin-inline: auto; }
+.donut-total { font-size: 30px; font-weight: 750; fill: var(--ink); }
+.donut-label { font-size: 11px; fill: var(--muted); }
+.segment { cursor: pointer; }
+.segment:hover { filter: brightness(.86); }
+.segment.dimmed { opacity: .32; }
+.chart-legend { display: grid; gap: 3px; min-width: 0; }
+.legend-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: 8px; text-align: left; width: 100%;
+  border: 1px solid transparent; background: transparent; font-size: .88rem;
+}
+.legend-row[aria-pressed="true"] { border-color: #a886d5; }
+.legend-name { overflow-wrap: anywhere; }
+.legend-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.swatch { width: 11px; height: 11px; border-radius: 50%; }
+.chart-note { font-size: .87rem; color: var(--muted); margin-top: 8px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 310px); gap: 14px; align-items: start; }
+.item { border-top: 1px solid var(--line); padding: 12px 0; overflow-wrap: anywhere; }
+.item-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.meta { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+.chip { padding: 2px 8px; border-radius: 20px; background: var(--soft); color: #543181; }
+.notes { margin-top: 5px; white-space: pre-wrap; font-size: .89rem; }
+.done h3, .checked { text-decoration: line-through; }
+.sublist { list-style: none; padding: 0; margin: 4px 0; }
+.check { display: flex; align-items: center; gap: 8px; min-height: 38px; font-weight: 400; }
+.check input, .subedit input[type="checkbox"] { width: 18px; min-height: 18px; flex: none; accent-color: var(--accent); }
+.subedit { display: flex; align-items: center; gap: 6px; margin-block: 6px; }
+.subedit input[type="text"] { flex: 1; width: 100%; }
+.item-sub { margin-top: 7px; }
+.empty { border-radius: 9px; padding: 13px; background: var(--paper); color: var(--muted); }
+.filters, #activeFilter { margin-bottom: 9px; }
+#activeFilter:empty, .error:empty, #status:empty { display: none; }
+.error, #status { margin-block: 6px; overflow-wrap: anywhere; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; margin-top: 6px; }
+.day { position: relative; min-height: 37px; border-color: transparent; font-size: .82rem; padding: 0; }
+.day.today { border-color: #ab89d5; }
+.day.marked::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+dialog { width: min(560px, calc(100% - 20px)); max-height: calc(100dvh - 20px); overflow: auto; padding: 14px; border: 1px solid var(--line); border-radius: 15px; color: inherit; }
+dialog::backdrop { background: #251a348c; }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .quick, .form-grid, .filters { grid-template-columns: minmax(0, 1fr); }
+  .item-head { grid-template-columns: auto minmax(0, 1fr); }
+  .item-actions { grid-column: 2; }
+  .chart { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .donut { max-width: 192px; }
+}
+.item .area-chip { background: hsl(var(--area-hue) 65% 92%); color: hsl(var(--area-hue) 58% 25%); }
+.toast {
+  position: fixed; z-index: 100; inset: max(12px, env(safe-area-inset-top)) 12px auto auto;
+  width: min(390px, calc(100% - 24px)); margin: 0; padding: 10px 12px 10px 16px;
+  display: flex; align-items: center; gap: 10px; border: 1px solid var(--line);
+  border-inline-start: 5px solid var(--accent); border-radius: 12px;
+  background: white; color: var(--ink); box-shadow: 0 8px 30px #2b223740;
+}
+.toast[data-kind="error"] { border-inline-start-color: #94284c; }
+.toast p { flex: 1; overflow-wrap: anywhere; }
+.toast button { flex: none; }
+.toast-content { flex: 1; min-width: 0; }
+.toast-actions:not(:empty) { margin-top: 8px; }
+.item-action-icon { display: none; }
+.install-app { color: white; border-color: #ad92cb; background: transparent; }
+.install-app:hover:not(:disabled) { background: #4e2d87; }
+@media (max-width: 760px) {
+  .item { padding: 8px 0; }
+  .item-head { grid-template-columns: auto minmax(0,1fr) auto; gap: 3px 5px; }
+  .item-head > .item-info { display: contents; }
+  .item-info h3 { grid-column: 2; grid-row: 1; align-self: center; }
+  .item-info .meta, .item-info .notes { grid-column: 2 / -1; }
+  .item-info .meta { margin-top: 0; gap: 2px 6px; }
+  .item-actions { grid-column: 3; grid-row: 1; gap: 0; flex-wrap: nowrap; }
+  .item-actions button { display: grid; place-items: center; width: 44px; padding: 0; border-color: transparent; }
+  .item-action-label { display: none; }
+  .item-action-icon { display: block; }
+  .item-sub { margin-top: 3px; padding-block: 3px; font-size: .82rem; }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap flex spread">
+  <div class="brand">Personal Planner<small>DreamLab Creates</small></div>
+  <button class="install-app" id="installApp" type="button" hidden>Install app</button>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <p id="dateLine"></p>
+    <h1>Your day at a glance</h1>
+    <p id="summary"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="newHeading">
+    <h2 id="newHeading">New item</h2>
+    <form id="newForm"></form>
+  </section>
+
+
+  <section class="panel" aria-labelledby="chartTitle">
+    <div class="flex spread">
+      <h2 id="chartTitle">Items</h2>
+      <div class="flex">
+      <button id="clearFilters" type="button" disabled>Clear filters</button>
+      <select id="chartMode" aria-label="Group items by">
+        <option value="due">Due date</option>
+        <option value="area" selected>Area</option>
+        <option value="priority">Priority</option>
+        <option value="kind">Type</option>
+        <option value="status">Status</option>
+        <option value="start">Start date</option>
+      </select>
+      </div>
+    </div>
+    <div id="chart" class="chart"></div>
+    <p id="chartNote" class="chart-note"></p>
+  </section>
+
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="listTitle">
+      <div class="flex spread">
+        <h2 id="listTitle" tabindex="-1"></h2>
+        <small id="resultCount" aria-live="polite"></small>
+      </div>
+      <div class="filters">
+        <input id="search" class="full" type="search" placeholder="Search items and subtasks" aria-label="Search items and subtasks">
+      </div>
+      <div id="activeFilter" class="flex"></div>
+      <div id="items"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="calendarTitle">
+      <div class="flex spread">
+        <h2 id="calendarTitle">Calendar</h2>
+        <div class="flex">
+          <button id="prev" type="button" aria-label="Previous month">‹</button>
+          <button id="next" type="button" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <p id="monthLabel" aria-live="polite"></p>
+      <div class="calendar-grid" aria-hidden="true">
+        <small>Mon</small><small>Tue</small><small>Wed</small><small>Thu</small>
+        <small>Fri</small><small>Sat</small><small>Sun</small>
+      </div>
+      <div id="days" class="calendar-grid"></div>
+      <small>A dot marks a day with items.</small>
+    </section>
+  </div>
+
+
+  <section class="panel" aria-labelledby="backupTitle">
+    <h2 id="backupTitle">Backups</h2>
+    <div class="flex">
+      <button id="exportJson" type="button">Export JSON</button>
+      <button id="exportExcel" type="button">Export Excel</button>
+      <button id="exportPdf" type="button">Export to PDF</button>
+      <button id="sharePdf" type="button">Share PDF</button>
+      <button id="restore" type="button">Restore backup</button>
+      <button id="chooseBackup" type="button" hidden>Enable automatic JSON backup</button>
+      <button id="resumeBackup" type="button" hidden>Resume backup</button>
+      <button id="disableBackup" type="button" hidden>Turn off automatic backup</button>
+    </div>
+    <p id="backupInfo" class="muted" role="status"></p>
+    <input id="file" type="file" accept=".json,.xlsx" hidden>
+    <small>Planner data is stored in this browser. A backup file stays on your device. Excel tools require an internet connection.</small>
+  </section>
+</main>
+
+<dialog id="editor" aria-labelledby="editHeading">
+  <div class="flex spread">
+    <h2 id="editHeading">Edit item</h2>
+    <button id="close" type="button" aria-label="Close editor">✕</button>
+  </div>
+  <form id="editForm"></form>
+</dialog>
+
+<template id="formTemplate">
+  <div class="form-grid basics">
+    <label>Title<input name="title" required maxlength="140" placeholder="e.g. Book a dentist appointment"></label>
+    <label>Area<select name="area"></select></label>
+    <label>Due date<input name="date" type="date" min="0001-01-01" max="9999-12-31"></label>
+  </div>
+  <label class="custom" hidden>Custom area<input name="custom" maxlength="40"></label>
+  <details>
+    <summary>More details and subtasks</summary>
+    <div class="form-grid">
+      <label>Type<select name="kind"><option>Task</option><option>Medical appointment</option><option>Commitment</option></select></label>
+      <label>Priority<select name="priority"><option>Normal</option><option>High</option></select></label>
+      <label>Start date (optional)<input name="startDate" type="date" min="0001-01-01" max="9999-12-31"></label>
+      <label>Time<input name="time" type="time"></label>
+      <label>Location or link<input name="place" maxlength="300"></label>
+      <label class="full">Notes<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
+    </div>
+    <h3>Subtasks</h3>
+    <div class="subfields"></div>
+    <button class="add-sub" type="button">＋ Add subtask</button>
+  </details>
+</template>
+
+<div id="toast" class="toast" hidden>
+  <div class="toast-content">
+    <p id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div id="toastActions" class="flex toast-actions"></div>
+  </div>
+  <button id="dismissToast" type="button" aria-label="Dismiss notification">✕</button>
+</div>
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const storageKey = "dreamlab.mi-agenda.v1";
+const appName = "DreamLab Mi Agenda";
+const defaultAreas = ["Work","Family","Personal","Health"];
+const types = ["Task","Medical appointment","Commitment"];
+const legacyAreas = new Map([["Trabajo","Work"],["Familia","Family"],["Salud","Health"]]);
+const legacyTypes = new Map([["Tarea","Task"],["Turno médico","Medical appointment"],["Compromiso","Commitment"]]);
+const fields = ["id","title","kind","area","date","time","priority","place","notes","done"];
+const excelHeader = ["ID","Title","Type","Area","Date","Time","Priority","Location or link","Notes","Completed"];
+const subHeader = ["Item ID","Subtask ID","Title","Completed"];
+const newForm = $("newForm"), editForm = $("editForm"), editor = $("editor");
+
+let items = [];
+let selectedDay = "";
+let chartFilter = null;
+let editingId = null;
+let storageError = false;
+const month = new Date();
+month.setDate(1);
+
+function dateKey(date) {
+  return [date.getFullYear(),date.getMonth()+1,date.getDate()]
+    .map((part,i) => String(part).padStart(i ? 2 : 4,"0")).join("-");
+}
+function fromKey(key) {
+  return new Date(key+"T12:00:00");
+}
+function pretty(date,options) {
+  return date.toLocaleDateString("en-US",options);
+}
+function validDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith("0000") &&
+    Number.isFinite(+fromKey(value)) && dateKey(fromKey(value)) === value;
+}
+function validStartDate(start,due) {
+  return start === "" || (typeof start === "string" && validDate(start) && (!due || start <= due));
+}
+const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const normalize = value => value.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
+const uid = () => globalThis.crypto?.randomUUID?.() ?? Date.now()+"-"+Math.random().toString(36).slice(2);
+const pack = records => ({app:appName,version:2,items:records});
+let toastTimer;
+function dismissToast() {
+  clearTimeout(toastTimer);
+  $("toast").hidden = true;
+  $("toastMessage").textContent = "";
+  $("toastActions").replaceChildren();
+}
+function status(message,kind = "info",actions = []) {
+  if (!message) return;
+  const toast = $("toast");
+  const container = editor.open ? editor : document.body;
+  if (toast.parentElement !== container) container.append(toast);
+  clearTimeout(toastTimer);
+  toast.dataset.kind = kind;
+  toast.hidden = false;
+  $("toastMessage").textContent = message;
+  const controls = actions.map(([label,run]) => button(label,() => {
+    dismissToast();
+    run();
+  }));
+  $("toastActions").replaceChildren(...controls);
+  if (kind !== "error" && !controls.length) toastTimer = setTimeout(dismissToast,6500);
+}
+$("dismissToast").onclick = dismissToast;
+editor.addEventListener("close",() => {
+  if (!editor.open && $("toast").parentElement === editor) document.body.append($("toast"));
+});
+
+function toastAction(id,label) {
+  const control = $(id);
+  return [label ?? control.textContent,() => control.click()];
+}
+
+function el(tag,text,className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+function button(text,handler,label) {
+  const node = el("button",text);
+  node.type = "button";
+  node.onclick = handler;
+  if (label) node.setAttribute("aria-label",label);
+  return node;
+}
+function options(select,entries,value) {
+  select.replaceChildren(...entries.map(([label,key]) => new Option(label,key)));
+  select.value = value;
+  if (select.selectedIndex < 0) select.selectedIndex = 0;
+}
+function areas() {
+  return [...new Set([...defaultAreas,...items.map(item => item.area)])].sort((a,b) => a.localeCompare(b));
+}
+
+function validate(data) {
+  if (data?.app !== appName || ![1,2].includes(data.version) || !Array.isArray(data.items)) {
+    throw Error("Choose a backup exported from Personal Planner.");
+  }
+  const ids = new Set();
+  const limits = [100,140,30,40,10,5,10,300,2000];
+  return data.items.map(raw => {
+    if (!raw || typeof raw !== "object") throw Error("Invalid item.");
+    const item = Object.fromEntries(fields.map(field => [field,raw[field]]));
+    if (limits.some((max,i) => typeof item[fields[i]] !== "string" || item[fields[i]].length > max)) {
+      throw Error("Invalid item fields.");
+    }
+    item.startDate = raw.startDate === undefined ? "" : raw.startDate;
+    if (!validStartDate(item.startDate,item.date)) throw Error("Invalid start date.");
+    item.area = legacyAreas.get(item.area) ?? item.area;
+    item.kind = legacyTypes.get(item.kind) ?? item.kind;
+    if (item.priority === "Alta") item.priority = "High";
+    if (!item.id.trim() || ids.has(item.id) || !item.title.trim() || !item.area.trim() ||
+        !types.includes(item.kind) || !["Normal","High"].includes(item.priority) ||
+        typeof item.done !== "boolean" || (item.date && !validDate(item.date)) ||
+        (item.time && (!item.date || !validTime(item.time)))) {
+      throw Error("Invalid item or duplicate item ID.");
+    }
+    ids.add(item.id);
+    const subtasks = raw.subtasks === undefined && data.version === 1 ? [] : raw.subtasks;
+    if (!Array.isArray(subtasks) || subtasks.length > 100) throw Error("Invalid subtask list.");
+    const subIds = new Set();
+    item.subtasks = subtasks.map(sub => {
+      if (!sub || typeof sub.id !== "string" || !sub.id.trim() || sub.id.length > 100 ||
+          subIds.has(sub.id) || typeof sub.title !== "string" || !sub.title.trim() ||
+          sub.title.length > 140 || typeof sub.done !== "boolean") {
+        throw Error("Invalid subtask or duplicate subtask ID.");
+      }
+      subIds.add(sub.id);
+      return {id:sub.id,title:sub.title,done:sub.done};
+    });
+    return item;
+  });
+}
+function readStorage() {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    items = raw === null ? [] : validate(JSON.parse(raw));
+    storageError = false;
+  } catch {
+    storageError = true;
+    status("Saved data could not be read. Restore a valid backup to recover it.","error",[toastAction("restore")]);
+  }
+}
+function commit(records,message,restoring = false) {
+  if (storageError && !restoring) {
+    status("Restore a valid backup before editing your planner.","error",[toastAction("restore")]);
+    return false;
+  }
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(pack(records)));
+  } catch {
+    status("The browser could not save your changes.","error");
+    return false;
+  }
+  items = records;
+  storageError = false;
+  status(message);
+  render();
+  scheduleBackup();
+  return true;
+}
+
+function formAreas(form,value = form.elements.area.value) {
+  options(form.elements.area,[...areas().map(area => [area,area]),["Add a custom area…",""]],value);
+  form.querySelector(".custom").hidden = form.elements.area.value !== "";
+}
+
+function subtaskField(form,sub,focus = false) {
+  const rows = form.querySelector(".subfields");
+  if (rows.children.length >= 100) {
+    status("You can add up to 100 subtasks per item.","error");
+    return;
+  }
+  const row = el("div",undefined,"subedit");
+  row.dataset.id = sub?.id ?? uid();
+  const check = el("input");
+  check.type = "checkbox";
+  check.checked = sub?.done ?? false;
+  check.setAttribute("aria-label","Subtask completed");
+  const title = el("input");
+  title.type = "text";
+  title.maxLength = 140;
+  title.placeholder = "Subtask title";
+  title.value = sub?.title ?? "";
+  title.setAttribute("aria-label","Subtask title");
+  row.append(check,title,button("Remove",() => row.remove(),"Remove subtask"));
+  rows.append(row);
+  if (focus) title.focus();
+}
+
+function setupForm(form,isNew) {
+  form.append($("formTemplate").content.cloneNode(true));
+  const basics = form.querySelector(".basics");
+  const submit = el("button",isNew ? "Add item" : "Save changes","primary");
+  submit.type = "submit";
+  if (isNew) {
+    basics.className = "quick";
+    const mobileLayout = matchMedia("(max-width: 460px)");
+    const positionSubmit = () => {
+      if (mobileLayout.matches) form.append(submit);
+      else basics.append(submit);
+    };
+    positionSubmit();
+    mobileLayout.addEventListener("change",positionSubmit);
+  } else {
+    form.append(submit);
+  }
+  formAreas(form,"Personal");
+  form.elements.area.onchange = () => {
+    const custom = form.querySelector(".custom");
+    custom.hidden = form.elements.area.value !== "";
+    if (!custom.hidden) form.elements.custom.focus();
+  };
+  form.querySelector(".add-sub").onclick = () => subtaskField(form,null,true);
+  form.onsubmit = event => {
+    event.preventDefault();
+    saveItem(form,isNew);
+  };
+}
+
+function resetForm(form,item) {
+  form.reset();
+  form.querySelector(".subfields").replaceChildren();
+  form.querySelector("details").open = Boolean(item);
+  formAreas(form,item?.area ?? "Personal");
+  if (item) {
+    for (const field of fields.slice(1,-1)) form.elements[field].value = item[field];
+    form.elements.startDate.value = item.startDate;
+    item.subtasks.forEach(sub => subtaskField(form,sub));
+  } else {
+    form.elements.date.value = selectedDay || dateKey(new Date());
+  }
+}
+
+function openEditor(item,addSubtask = false) {
+  editingId = item.id;
+  resetForm(editForm,item);
+  editor.showModal();
+  if (addSubtask) subtaskField(editForm,null,true);
+}
+
+function saveItem(form,isNew) {
+  const input = Object.fromEntries([...new FormData(form)].map(([key,value]) => [key,value.trim()]));
+  const area = input.area || input.custom;
+  if (!input.title || !area || (input.date && !validDate(input.date)) ||
+      (input.time && (!input.date || !validTime(input.time)))) {
+    status("Enter a title and area. Add a valid date if you specify a time.","error",[["Go to field",() => (!input.title ? form.elements.title : !area ? form.elements.custom : form.elements.date).focus()]]);
+    return;
+  }
+  if (!validStartDate(input.startDate,input.date)) {
+    status("Enter a valid start date on or before the due date.","error",[["Edit start date",() => form.elements.startDate.focus()]]);
+    return;
+  }
+  const previous = isNew ? null : items.find(item => item.id === editingId);
+  if (!isNew && !previous) {
+    status("This item is no longer in the planner.","error");
+    return;
+  }
+  const subtasks = Array.from(form.querySelector(".subfields").children,row => ({
+    id:row.dataset.id,
+    title:row.querySelector('input[type="text"]').value.trim(),
+    done:row.querySelector('input[type="checkbox"]').checked
+  })).filter(sub => sub.title);
+  const item = {id:previous?.id ?? uid(),title:input.title,kind:input.kind,area,
+    startDate:input.startDate,date:input.date,time:input.time,priority:input.priority,place:input.place,
+    notes:input.notes,done:previous?.done ?? false,subtasks};
+  const next = isNew ? [...items,item] : items.map(entry => entry.id === item.id ? item : entry);
+  if (!commit(next,isNew ? "Item added." : "Changes saved.")) return;
+  if (!isNew) {
+    editor.close();
+    return;
+  }
+  resetForm(form);
+  if (!Array.from($("items").children).some(row => row.dataset.id === item.id)) clearFilters();
+  form.elements.title.focus();
+}
+
+function dueGroup(item,today,end) {
+  if (!item.date) return "No date";
+  if (item.date < today) return "Overdue";
+  if (item.date === today) return "Today";
+  return item.date <= end ? "Next 7 days" : "Later";
+}
+function group(item,mode,today,end) {
+  if (mode === "status") return item.done ? "Completed" : "Open";
+  if (mode === "due") return dueGroup(item,today,end);
+  if (mode === "start") {
+    if (!item.startDate) return "No start date";
+    if (item.startDate < today) return "Earlier";
+    return item.startDate === today ? "Starts today" : "Upcoming";
+  }
+  return item[mode];
+}
+function clearFilters() {
+  chartFilter = null;
+  selectedDay = "";
+  $("search").value = "";
+  render();
+}
+
+function svgElement(tag,attributes,text) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for (const [name,value] of Object.entries(attributes)) node.setAttribute(name,value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function renderChart(records,today,end) {
+  const mode = $("chartMode").value;
+  const labels = mode === "due"
+    ? ["Overdue","Today","Next 7 days","Later","No date"]
+    : {
+        priority:["High","Normal"],
+        area:areas(),
+        kind:types,
+        status:["Open","Completed"],
+        start:["Earlier","Starts today","Upcoming","No start date"]
+      }[mode];
+  const palette = mode === "due"
+    ? ["#a32f58","#6741ae","#287a72","#3f70a9","#7d718c"]
+    : mode === "priority" ? ["#a32f58","#6741ae"]
+      : ["#6741ae","#287a72","#a32f58","#3f70a9","#a05c20","#665977","#387645","#98713a"];
+  const counts = new Map(labels.map(label => [label,0]));
+  for (const item of records) {
+    const label = group(item,mode,today,end);
+    counts.set(label,(counts.get(label) ?? 0)+1);
+  }
+
+  const total = records.length;
+  const percent = new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1});
+  const chart = $("chart");
+  const legend = el("div",undefined,"chart-legend");
+  const svg = svgElement("svg",{viewBox:"0 0 200 200",class:"donut","aria-hidden":"true"});
+  const radius = 72;
+  const ring = {cx:100,cy:100,r:radius,fill:"none","stroke-width":28};
+  const circumference = 2*Math.PI*radius;
+  let offset = 0;
+  const hasSelection = chartFilter?.mode === mode;
+  svg.append(svgElement("circle",{...ring,stroke:"#ebe3f2"}));
+
+  labels.forEach((label,index) => {
+    const count = counts.get(label);
+    const share = total ? count/total : 0;
+    const color = palette[index % palette.length];
+    const active = hasSelection && chartFilter.label === label;
+    const filter = () => {
+      chartFilter = active ? null : {mode,label};
+      selectedDay = "";
+      render();
+      $("listTitle").focus({preventScroll:true});
+      $("listTitle").scrollIntoView({block:"start"});
+    };
+    if (count) {
+      const length = share*circumference;
+      const segment = svgElement("circle",{
+        ...ring,stroke:color,transform:"rotate(-90 100 100)",
+        class:hasSelection && !active ? "segment dimmed" : "segment",
+        "stroke-dasharray":`${length} ${circumference}`,
+        "stroke-dashoffset":-offset
+      });
+      segment.append(svgElement("title",{},`${label}: ${count} (${percent.format(share)})`));
+      segment.addEventListener("click",filter);
+      svg.append(segment);
+      offset += length;
+    }
+    const control = button("",filter,`${label}: ${count} items, ${percent.format(share)}`);
+    control.className = "legend-row";
+    control.disabled = !count && !active;
+    control.setAttribute("aria-pressed",String(active));
+    const swatch = el("span",undefined,"swatch");
+    swatch.style.backgroundColor = count ? color : "#e5dced";
+    swatch.setAttribute("aria-hidden","true");
+    control.append(swatch,el("span",label,"legend-name"),
+      el("span",`${count} · ${percent.format(share)}`,"legend-value"));
+    legend.append(control);
+  });
+
+  svg.append(
+    svgElement("text",{x:100,y:101,"text-anchor":"middle",class:"donut-total"},String(total)),
+    svgElement("text",{x:100,y:121,"text-anchor":"middle",class:"donut-label"},total === 1 ? "item" : "items")
+  );
+  chart.replaceChildren(svg,legend);
+  $("chartNote").textContent = total
+    ? "Select a segment or its legend to see the matching items."
+    : "Add an item above to see it counted here.";
+}
+
+function renderCalendar(records,today) {
+  $("monthLabel").textContent = pretty(month,{month:"long",year:"numeric"});
+  const days = $("days");
+  days.replaceChildren();
+  const dates = new Set(records.map(item => item.date));
+  const offset = (month.getDay()+6)%7;
+  const last = new Date(month);
+  last.setMonth(last.getMonth()+1,0);
+  for (let i=0; i<offset; i++) days.append(el("span"));
+  for (let i=1; i<=last.getDate(); i++) {
+    const date = new Date(month);
+    date.setDate(i);
+    const key = dateKey(date);
+    const day = button(String(i),() => {
+      selectedDay = key;
+      newForm.elements.date.value = key;
+      chartFilter = null;
+      render();
+      days.querySelector('[aria-pressed="true"]')?.focus();
+    },pretty(date,{weekday:"long",month:"long",day:"numeric"})+(dates.has(key) ? ", has items" : ""));
+    day.className = "day";
+    day.classList.toggle("today",key === today);
+    day.classList.toggle("marked",dates.has(key));
+    day.setAttribute("aria-pressed",String(selectedDay === key));
+    days.append(day);
+  }
+}
+
+function updateItem(id,update,message) {
+  return commit(items.map(item => item.id === id ? update(item) : item),message);
+}
+
+const areaHues = new Map([["work",215],["family",145],["personal",270],["health",345]]);
+
+function areaChip(area) {
+  const key = normalize(area.trim());
+  let hue = areaHues.get(key);
+  if (hue === undefined) {
+    let hash = 0;
+    for (const char of key) hash = (Math.imul(hash,31) + char.codePointAt(0)) >>> 0;
+    hue = hash % 360;
+  }
+  const chip = el("span",area,"chip area-chip");
+  chip.style.setProperty("--area-hue",String(hue));
+  return chip;
+}
+
+const shortDateFormatter = new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"2-digit"});
+const shortDate = key => shortDateFormatter.format(fromKey(key));
+
+function itemRow(item) {
+  const row = el("article",undefined,"item"+(item.done ? " done" : ""));
+  row.dataset.id = item.id;
+  const head = el("div",undefined,"item-head");
+  const info = el("div",undefined,"item-info");
+  const meta = el("div",undefined,"flex meta");
+  const date = item.date ? shortDate(item.date) : "No date";
+  meta.append(areaChip(item.area),el("span",item.kind),el("span",date+(item.time ? " · "+item.time : "")));
+  if (item.startDate) meta.append(el("span","Starts " + shortDate(item.startDate)));
+  if (item.priority === "High") meta.append(el("strong","High priority","danger"));
+  info.append(el("h3",item.title),meta);
+  if (item.place) info.append(el("p",item.place,"notes muted"));
+  if (item.notes) info.append(el("p",item.notes,"notes muted"));
+
+  const toggle = button(item.done ? "✓" : "○",() => {
+    const remaining = item.subtasks.filter(sub => !sub.done).length;
+    if (!item.done && remaining && !confirm(`Complete this item with ${remaining} unfinished subtasks?`)) return;
+    updateItem(item.id,current => ({...current,done:!current.done}),item.done ? "Item reopened." : "Item completed.");
+  },(item.done ? "Reopen " : "Complete ")+item.title);
+  const remove = button("Delete",() => {
+    if (confirm(`Delete “${item.title}” and its subtasks?`)) {
+      commit(items.filter(entry => entry.id !== item.id),"Item deleted.");
+    }
+  },"Delete "+item.title);
+  remove.className = "danger";
+  const actions = el("div",undefined,"flex item-actions");
+  const edit = button("Edit",() => openEditor(item),"Edit "+item.title);
+  for (const [control,label,path] of [
+    [edit,"Edit","M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4Z"],
+    [remove,"Delete","M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"]
+  ]) {
+    const icon = svgElement("svg",{viewBox:"0 0 24 24",width:20,height:20,class:"item-action-icon","aria-hidden":"true",fill:"none",stroke:"currentColor","stroke-width":1.8,"stroke-linecap":"round","stroke-linejoin":"round"});
+    icon.append(svgElement("path",{d:path}));
+    control.replaceChildren(el("span",label,"item-action-label"),icon);
+  }
+  actions.append(edit,remove);
+  head.append(toggle,info,actions);
+  row.append(head);
+
+  if (item.subtasks.length) {
+    const done = item.subtasks.filter(sub => sub.done).length;
+    row.append(el("small",`${done} of ${item.subtasks.length} subtasks done`));
+    const list = el("ul",undefined,"sublist");
+    for (const sub of item.subtasks) {
+      const li = el("li");
+      const label = el("label",undefined,"check");
+      const box = el("input");
+      box.type = "checkbox";
+      box.checked = sub.done;
+      box.dataset.subtask = sub.id;
+      box.onchange = () => {
+        const done = box.checked;
+        const saved = updateItem(item.id,current => ({
+          ...current,subtasks:current.subtasks.map(entry => entry.id === sub.id ? {...entry,done} : entry)
+        }),done ? "Subtask completed." : "Subtask reopened.");
+        if (!saved) box.checked = sub.done;
+        else {
+          const newRow = Array.from($("items").children).find(entry => entry.dataset.id === item.id);
+          Array.from(newRow?.querySelectorAll("[data-subtask]") ?? [])
+            .find(control => control.dataset.subtask === sub.id)?.focus();
+        }
+      };
+      label.append(box,el("span",sub.title,sub.done ? "checked" : ""));
+      li.append(label);
+      list.append(li);
+    }
+    row.append(list);
+  }
+  const addSub = button("＋ Subtask",() => openEditor(item,true),"Add subtask to "+item.title);
+  addSub.className = "item-sub";
+  row.append(addSub);
+  return row;
+}
+
+function render() {
+  const now = new Date(), today = dateKey(now);
+  const next = new Date(now);
+  next.setDate(next.getDate()+7);
+  const end = dateKey(next);
+  $("dateLine").textContent = pretty(now,{weekday:"long",month:"long",day:"numeric"});
+  const dueToday = items.filter(item => !item.done && item.date === today).length;
+  $("summary").textContent = `${dueToday} open ${dueToday === 1 ? "item" : "items"} today`;
+
+  formAreas(newForm);
+  const search = normalize($("search").value.trim());
+  const filtered = items.filter(item => {
+    const text = [item.title,item.kind,item.area,item.notes,item.place,...item.subtasks.map(sub => sub.title)].join(" ");
+    return (chartFilter || selectedDay || !item.done) &&
+      (!selectedDay || item.date === selectedDay) &&
+      (!chartFilter || group(item,chartFilter.mode,today,end) === chartFilter.label) &&
+      normalize(text).includes(search);
+  }).sort((a,b) => (a.date || "~").localeCompare(b.date || "~") ||
+    (a.time || "~").localeCompare(b.time || "~") ||
+    Number(b.priority === "High")-Number(a.priority === "High") ||
+    a.title.localeCompare(b.title));
+
+  $("listTitle").textContent = selectedDay
+    ? pretty(fromKey(selectedDay),{weekday:"long",month:"long",day:"numeric"})
+    : chartFilter ? "All items" : "All open items";
+  $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "item" : "items"}`;
+
+  $("clearFilters").disabled = !(chartFilter || selectedDay || $("search").value);
+  $("activeFilter").replaceChildren();
+  if (chartFilter) $("activeFilter").append(el("span","Chart filter: "+chartFilter.label,"chip"));
+
+  const list = $("items");
+  list.replaceChildren(...filtered.map(itemRow));
+  if (!filtered.length) list.append(el("p","No items in this view.","empty"));
+  renderChart(items,today,end);
+  renderCalendar(items,today);
+}
+
+let excelPromise;
+function excelLibrary() {
+  if (globalThis.XLSX) return Promise.resolve(globalThis.XLSX);
+  if (!excelPromise) {
+    excelPromise = new Promise((resolve,reject) => {
+      const script = el("script");
+      const fail = () => {
+        clearTimeout(timeout);
+        script.remove();
+        excelPromise = undefined;
+        reject(Error("Excel tools could not load. Check your internet connection or use JSON."));
+      };
+      const timeout = setTimeout(fail,15000);
+      script.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+      script.onerror = fail;
+      script.onload = () => {
+        clearTimeout(timeout);
+        if (globalThis.XLSX) resolve(globalThis.XLSX);
+        else fail();
+      };
+      document.head.append(script);
+    });
+  }
+  return excelPromise;
+}
+
+function download(data,type,extension) {
+  const url = URL.createObjectURL(new Blob([data],{type}));
+  const link = el("a");
+  link.href = url;
+  link.download = "DreamLab-Planner-Backup-"+dateKey(new Date())+extension;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),3000);
+}
+
+$("exportJson").onclick = () => {
+  if (storageError) return status("There is no readable data to back up.","error",[toastAction("restore")]);
+  download(JSON.stringify(pack(items),null,2),"application/json",".json");
+  status("JSON backup download started.");
+  markBackupPending(false);
+  if (!autoBackupSupported) backupFallback();
+  else queueBackup(() => syncBackup(false));
+};
+
+const excelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function excelBackup(records) {
+  const xlsx = await excelLibrary();
+  const book = xlsx.utils.book_new();
+  const main = xlsx.utils.aoa_to_sheet([[...excelHeader,"Start date"],...records.map(item => [...fields.map(field => item[field]),item.startDate])]);
+  main["!cols"] = [38,38,24,20,14,12,13,30,40,14,14].map(wch => ({wch}));
+  const subRows = records.flatMap(item => item.subtasks.map(sub => [item.id,sub.id,sub.title,sub.done]));
+  const subs = xlsx.utils.aoa_to_sheet([subHeader,...subRows]);
+  subs["!cols"] = [38,38,48,14].map(wch => ({wch}));
+  xlsx.utils.book_append_sheet(book,main,"Planner Backup");
+  xlsx.utils.book_append_sheet(book,subs,"Subtasks");
+  return xlsx.write(book,{bookType:"xlsx",type:"array"});
+}
+
+$("exportExcel").onclick = async () => {
+  if (storageError) return status("There is no readable data to back up.","error",[toastAction("restore")]);
+  try {
+    status("Preparing Excel backup…");
+    download(await excelBackup(items),excelType,".xlsx");
+    status("Excel backup ready.");
+  } catch (error) {
+    status(error.message,"error",[toastAction("exportExcel","Try again")]);
+  }
+};
+
+let pdfLibraryPromise;
+function loadPdfLibrary() {
+  if (window.jspdf?.jsPDF) return Promise.resolve();
+  if (!pdfLibraryPromise) {
+    pdfLibraryPromise = new Promise((resolve,reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.3/jspdf.umd.min.js";
+      script.onload = () => window.jspdf?.jsPDF ? resolve() : reject(Error("The PDF tool could not be loaded."));
+      script.onerror = () => {
+        script.remove();
+        reject(Error("The PDF tool could not be loaded. Check your internet connection and try again."));
+      };
+      document.head.append(script);
+    }).catch(error => {
+      pdfLibraryPromise = undefined;
+      throw error;
+    });
+  }
+  return pdfLibraryPromise;
+}
+
+function agendaPdf() {
+  const pdf = new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  const left = 16, width = 178;
+  let y = 20;
+  function line(text,size = 10,bold = false,indent = 0) {
+    pdf.setFont("helvetica",bold ? "bold" : "normal");
+    pdf.setFontSize(size);
+    const step = size * 0.48;
+    for (const segment of pdf.splitTextToSize(text,width-indent)) {
+      if (y > 280) {
+        pdf.addPage();
+        y = 20;
+      }
+      pdf.text(segment,left+indent,y);
+      y += step;
+    }
+  }
+  line("DreamLab Personal Agenda",20,true);
+  line(pretty(new Date(),{year:"numeric",month:"long",day:"numeric"}));
+  const sections = [["Open items",items.filter(item => !item.done)],["Completed items",items.filter(item => item.done)]];
+  for (const [heading,entries] of sections) {
+    y += 5;
+    line(heading,14,true);
+    if (!entries.length) line("No items.");
+    entries.sort((a,b) => (a.date || a.startDate || "~").localeCompare(b.date || b.startDate || "~"));
+    for (const item of entries) {
+      if (y > 263) {
+        pdf.addPage();
+        y = 20;
+      }
+      line(item.title,12,true);
+      line([item.area,item.kind,item.priority === "High" ? "High priority" : "",
+        item.startDate ? "Starts " + item.startDate : "",
+        item.date ? "Due " + item.date + (item.time ? " " + item.time : "") : ""].filter(Boolean).join("  |  "));
+      if (item.place) line(item.place);
+      if (item.notes) line(item.notes);
+      for (const sub of item.subtasks) line((sub.done ? "[x] " : "[ ] ") + sub.title,10,false,4);
+      y += 4;
+    }
+  }
+  const pages = pdf.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    pdf.setPage(page);
+    pdf.setFontSize(9);
+    pdf.text(page + " / " + pages,194,289,{align:"right"});
+  }
+  return pdf;
+}
+
+function pdfFilename() {
+  return "DreamLab-Personal-Agenda-" + dateKey(new Date()) + ".pdf";
+}
+
+$("exportPdf").onclick = async () => {
+  if (storageError) return status("There is no readable agenda data to export.","error",[toastAction("restore")]);
+  try {
+    await loadPdfLibrary();
+    agendaPdf().save(pdfFilename());
+    status("PDF download started.");
+  } catch (error) {
+    status(error.message,"error",[toastAction("exportPdf","Try again")]);
+  }
+};
+
+$("sharePdf").onclick = async () => {
+  if (storageError) return status("There is no readable agenda data to share.","error",[toastAction("restore")]);
+  if (!navigator.share || !navigator.canShare) {
+    return status("This browser cannot share PDF files. Use Export to PDF to download a copy.","error",[toastAction("exportPdf")]);
+  }
+  try {
+    if (!window.jspdf?.jsPDF) {
+      status("Preparing the PDF tool…");
+      await loadPdfLibrary();
+      status("PDF tool ready. Select Share PDF again to open the sharing menu.","info",[toastAction("sharePdf")]);
+      return;
+    }
+    const file = new File([agendaPdf().output("blob")],pdfFilename(),{type:"application/pdf"});
+    const payload = {files:[file]};
+    if (!navigator.canShare(payload)) {
+      return status("This device cannot share PDF files from the agenda. Use Export to PDF.","error",[toastAction("exportPdf")]);
+    }
+    await navigator.share(payload);
+  } catch (error) {
+    if (error.name !== "AbortError") status("Could not share the PDF. " + error.message,"error",[toastAction("exportPdf")]);
+  }
+};
+
+$("sharePdf").addEventListener("pointerenter",() => { if (navigator.share) loadPdfLibrary().catch(() => {}); });
+$("sharePdf").addEventListener("focus",() => { if (navigator.share) loadPdfLibrary().catch(() => {}); });
+
+function booleanCell(value) {
+  const text = String(value).trim().toLowerCase();
+  if (text === "true" || text === "1") return true;
+  if (text === "false" || text === "0") return false;
+  throw Error("A Completed cell must contain TRUE or FALSE.");
+}
+
+async function readExcel(file) {
+  const xlsx = await excelLibrary();
+  const workbook = xlsx.read(await file.arrayBuffer(),{type:"array"});
+  function readTable(name,expected) {
+    const sheet = workbook.Sheets[name];
+    if (!sheet) throw Error(`The workbook needs a ${name} sheet.`);
+    const [header,...rows] = xlsx.utils.sheet_to_json(sheet,{header:1,raw:true,defval:"",blankrows:false});
+    if (!header || !expected.every((label,i) => header[i] === label)) {
+      throw Error(`The ${name} headers do not match a planner backup.`);
+    }
+    return {header,rows};
+  }
+
+  const {header,rows} = readTable("Planner Backup",excelHeader);
+  const items = rows.map(row => {
+    const item = Object.fromEntries(fields.map((field,i) => [field,row[i] ?? ""]));
+    const startDateIndex = header.indexOf("Start date");
+    item.startDate = startDateIndex < 0 ? "" : row[startDateIndex] ?? "";
+    for (const field of ["date","startDate"]) {
+      if (typeof item[field] !== "number") continue;
+      const parsed = xlsx.SSF.parse_date_code(item[field],{date1904:Boolean(workbook.Workbook?.WBProps?.date1904)});
+      if (!parsed) throw Error("Invalid Excel date.");
+      item[field] = [parsed.y,parsed.m,parsed.d].map((value,i) => String(value).padStart(i ? 2 : 4,"0")).join("-");
+    }
+    if (typeof item.time === "number" && item.time >= 0 && item.time < 1) {
+      const minutes = Math.min(1439,Math.floor(item.time*1440+0.000001));
+      item.time = [Math.floor(minutes/60),minutes%60].map(value => String(value).padStart(2,"0")).join(":");
+    }
+    item.done = booleanCell(item.done);
+    item.subtasks = header[10] === "Subtasks" && row[10] ? JSON.parse(row[10]) : [];
+    return item;
+  });
+  if (workbook.Sheets.Subtasks) {
+    const byId = new Map(items.map(item => [item.id,item]));
+    const {rows:subRows} = readTable("Subtasks",subHeader);
+    for (const [id,subId,title,done] of subRows) {
+      const parent = byId.get(id);
+      if (!parent || !Array.isArray(parent.subtasks)) throw Error("A subtask has an invalid parent item.");
+      parent.subtasks.push({id:subId,title,done:booleanCell(done)});
+    }
+  }
+  return pack(items);
+}
+
+
+const autoBackupSupported = window.isSecureContext &&
+  typeof window.showSaveFilePicker === "function" && Boolean(window.indexedDB);
+const backupDirtyKey = storageKey + ".backupPending";
+let backupQueue = Promise.resolve();
+let backupDatabase;
+
+function backupSetting(action,handle) {
+  backupDatabase ??= new Promise((resolve,reject) => {
+    const request = indexedDB.open(storageKey + ".fileBackup",1);
+    request.onupgradeneeded = () => request.result.createObjectStore("settings");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return backupDatabase.then(db => new Promise((resolve,reject) => {
+    const transaction = db.transaction("settings",action === "read" ? "readonly" : "readwrite");
+    const store = transaction.objectStore("settings");
+    const request = action === "read" ? store.get("file") :
+      action === "save" ? store.put(handle,"file") : store.delete("file");
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error);
+  }));
+}
+
+function markBackupPending(pending) {
+  try {
+    if (pending) localStorage.setItem(backupDirtyKey,"1");
+    else localStorage.removeItem(backupDirtyKey);
+  } catch {
+    // The file backup can still work if the reminder flag could not be saved.
+  }
+}
+
+function backupMessage(message,lastSaved = 0,notice,actions = []) {
+  if (notice) status(message,notice,actions);
+  $("backupInfo").textContent = message +
+    (lastSaved ? " Last successful backup: " + new Date(lastSaved).toLocaleString() + "." : "");
+}
+
+function backupFallback() {
+  let pending = false;
+  try {
+    pending = localStorage.getItem(backupDirtyKey) === "1";
+  } catch {}
+  const reason = autoBackupSupported ? "Automatic JSON backup is off." :
+    "Automatic file backup is unavailable in this browser.";
+  backupMessage(reason + (pending ? " You have changes to back up. Use Export JSON." : " Use Export JSON for a manual copy."));
+}
+
+function queueBackup(action) {
+  backupQueue = backupQueue.then(() => navigator.locks
+    ? navigator.locks.request(storageKey + ".fileBackup",action)
+    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again.",0,"error",[toastAction("exportJson"),toastAction("chooseBackup","Choose backup file")]));
+  return backupQueue;
+}
+
+let backupHandleForResume;
+let backupPauseReported = false;
+
+function showBackupControls(handle,needsPermission = false) {
+  backupHandleForResume = needsPermission ? handle : undefined;
+  if (!handle) backupPauseReported = false;
+  $("chooseBackup").textContent = handle ? "Change backup file" : "Enable automatic JSON backup";
+  $("resumeBackup").hidden = !needsPermission;
+  $("disableBackup").hidden = !handle;
+}
+
+async function syncBackup(write,notify = false) {
+  const handle = await backupSetting("read");
+  showBackupControls(handle);
+  if (!handle) {
+    backupFallback();
+    return;
+  }
+  if (await handle.queryPermission({mode:"readwrite"}) !== "granted") {
+    showBackupControls(handle,true);
+    const paused = "Automatic backup is paused. Select Resume backup or use Export JSON.";
+    backupMessage(paused,0,backupPauseReported ? undefined : "error",
+      [toastAction("resumeBackup"),toastAction("exportJson")]);
+    backupPauseReported = true;
+    return;
+  }
+
+  backupPauseReported = false;
+  const saved = localStorage.getItem(storageKey);
+  if (saved === null || storageError) {
+    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.",0,"error",[toastAction("restore")]);
+    return;
+  }
+  const contents = JSON.stringify(pack(validate(JSON.parse(saved))),null,2);
+  if (!write) {
+    const file = await handle.getFile();
+    const current = await file.text() === contents;
+    showBackupControls(handle,!current);
+    backupMessage(current ? "Automatic JSON backup is on." :
+      "The backup differs from this planner. Use Resume backup to write the current items.",current ? file.lastModified : 0,
+      current ? undefined : "info",current ? [] : [toastAction("resumeBackup")]);
+    return;
+  }
+
+  backupMessage("Saving automatic JSON backup…");
+  const stream = await handle.createWritable();
+  try {
+    await stream.write(contents);
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => {});
+    throw error;
+  }
+  if (localStorage.getItem(storageKey) === saved) markBackupPending(false);
+  backupMessage("Automatic JSON backup is on.",Date.now());
+  if (notify) status("Automatic JSON backup saved.");
+}
+
+function scheduleBackup() {
+  markBackupPending(true);
+  if (autoBackupSupported) queueBackup(() => syncBackup(true));
+  else backupFallback();
+}
+
+$("chooseBackup").hidden = !autoBackupSupported;
+$("chooseBackup").onclick = async () => {
+  if (storageError || localStorage.getItem(storageKey) === null) {
+    backupMessage("Add an item or restore your data before choosing an automatic backup file.",0,"error",[["Add item",() => newForm.elements.title.focus()],toastAction("restore")]);
+    return;
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName:"DreamLab-Planner-Auto-Backup.json",
+      types:[{description:"JSON backup",accept:{"application/json":[".json"]}}]
+    });
+    queueBackup(async () => {
+      await backupSetting("save",handle);
+      await syncBackup(true,true);
+    });
+  } catch (error) {
+    if (error.name !== "AbortError") backupMessage("Could not choose a backup file. You can use Export JSON.",0,"error",[toastAction("chooseBackup","Choose backup file"),toastAction("exportJson")]);
+  }
+};
+
+$("resumeBackup").onclick = async () => {
+  const handle = backupHandleForResume;
+  if (!handle) return;
+  try {
+    if (await handle.requestPermission({mode:"readwrite"}) === "granted") {
+      queueBackup(() => syncBackup(true,true));
+    } else backupMessage("Automatic backup is paused. Use Export JSON or grant permission to resume.",0,"error",[toastAction("resumeBackup"),toastAction("exportJson")]);
+  } catch {
+    backupMessage("Could not resume automatic backup. Choose a backup file again or use Export JSON.",0,"error",[toastAction("chooseBackup","Choose backup file"),toastAction("exportJson")]);
+  }
+};
+
+$("disableBackup").onclick = () => queueBackup(async () => {
+  await backupSetting("remove");
+  showBackupControls(null);
+  backupFallback();
+  status("Automatic JSON backup turned off.");
+});
+
+$("restore").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  try {
+    if (file.size > 25000000) throw Error("The backup is too large.");
+    if (!/\.(json|xlsx)$/i.test(file.name)) throw Error("Choose a JSON or XLSX backup.");
+    status("Reading backup…");
+    const raw = /\.xlsx$/i.test(file.name) ? await readExcel(file) : JSON.parse(await file.text());
+    const incoming = validate(raw);
+    if (confirm(`Restore ${incoming.length} items? This replaces your current planner data.`)) {
+      if (commit(incoming,"Backup restored.",true)) clearFilters();
+    } else {
+      status("Restore canceled.");
+    }
+  } catch (error) {
+    status("Could not restore backup. "+error.message,"error",[toastAction("restore","Choose another backup")]);
+  }
+};
+
+const installApp = $("installApp");
+const installedMode = matchMedia("(display-mode: standalone)");
+const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let installPrompt;
+function refreshInstallButton() {
+  installApp.hidden = installedMode.matches || navigator.standalone === true ||
+    (!installPrompt && !isAppleMobile);
+}
+window.addEventListener("beforeinstallprompt",event => {
+  event.preventDefault();
+  installPrompt = event;
+  refreshInstallButton();
+});
+window.addEventListener("appinstalled",() => {
+  installPrompt = undefined;
+  installApp.hidden = true;
+});
+installedMode.addEventListener("change",refreshInstallButton);
+installApp.onclick = async () => {
+  if (!installPrompt) {
+    status("In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown.");
+    return;
+  }
+  const prompt = installPrompt;
+  installPrompt = undefined;
+  try {
+    await prompt.prompt();
+  } catch {
+    status("Open your browser menu to install the planner.","error");
+  } finally {
+    refreshInstallButton();
+  }
+};
+refreshInstallButton();
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("./dreamlab-personal-planner-sw.js",{scope:"./"})
+    .catch(error => console.warn("Offline setup failed:",error));
+}
+
+setupForm(newForm,true);
+setupForm(editForm,false);
+$("clearFilters").onclick = clearFilters;
+$("close").onclick = () => editor.close();
+$("search").oninput = render;
+$("chartMode").onchange = () => { chartFilter = null; render(); };
+$("prev").onclick = () => { month.setMonth(month.getMonth()-1); render(); };
+$("next").onclick = () => { month.setMonth(month.getMonth()+1); render(); };
+
+window.addEventListener("storage",event => {
+  if (event.key !== storageKey && event.key !== null) return;
+  if (editor.open) editor.close();
+  readStorage();
+  render();
+});
+let currentDay = dateKey(new Date());
+function refreshDay() {
+  const day = dateKey(new Date());
+  if (day === currentDay) return;
+  if (newForm.elements.date.value === currentDay && !newForm.elements.title.value.trim()) {
+    newForm.elements.date.value = day;
+  }
+  currentDay = day;
+  render();
+}
+window.addEventListener("focus",refreshDay);
+setInterval(refreshDay,30000);
+
+readStorage();
+resetForm(newForm);
+render();
+if (autoBackupSupported) queueBackup(() => syncBackup(false));
+else backupFallback();
+</script>
+</body>
+</html>
