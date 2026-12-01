@@ -49,7 +49,7 @@ label input, label select, label textarea { width: 100%; font-size: 1rem; }
 textarea { resize: vertical; }
 .quick, .form-grid, .filters { display: grid; gap: 8px; margin-top: 9px; }
 .quick { grid-template-columns: minmax(0, 2fr) minmax(110px, 1fr) minmax(130px, 1fr) auto; align-items: end; }
-.form-grid, .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .full { grid-column: 1 / -1; }
 summary { cursor: pointer; padding-block: 9px; font-weight: 650; }
 .custom { margin-top: 8px; }
@@ -138,18 +138,23 @@ dialog::backdrop { background: #251a348c; }
 
   <section class="panel" aria-labelledby="chartTitle">
     <div class="flex spread">
-      <h2 id="chartTitle">Open items</h2>
-      <select id="chartMode" aria-label="Group open items by">
+      <h2 id="chartTitle">Items</h2>
+      <div class="flex">
+      <button id="clearFilters" type="button" disabled>Clear filters</button>
+      <select id="chartMode" aria-label="Group items by">
         <option value="due">Due date</option>
         <option value="area" selected>Area</option>
         <option value="priority">Priority</option>
+        <option value="kind">Type</option>
+        <option value="status">Status</option>
+        <option value="start">Start date</option>
       </select>
+      </div>
     </div>
     <div id="chart" class="chart"></div>
     <p id="chartNote" class="chart-note"></p>
   </section>
 
-  <nav id="views" class="flex" aria-label="Planner views"></nav>
 
   <div class="layout">
     <section class="panel" aria-labelledby="listTitle">
@@ -159,8 +164,6 @@ dialog::backdrop { background: #251a348c; }
       </div>
       <div class="filters">
         <input id="search" class="full" type="search" placeholder="Search items and subtasks" aria-label="Search items and subtasks">
-        <select id="areaFilter" aria-label="Filter by area"></select>
-        <select id="typeFilter" aria-label="Filter by type"></select>
       </div>
       <div id="activeFilter" class="flex"></div>
       <div id="items"></div>
@@ -180,7 +183,7 @@ dialog::backdrop { background: #251a348c; }
         <small>Fri</small><small>Sat</small><small>Sun</small>
       </div>
       <div id="days" class="calendar-grid"></div>
-      <small>A dot marks a day with open items.</small>
+      <small>A dot marks a day with items.</small>
     </section>
   </div>
 
@@ -248,14 +251,12 @@ const defaultAreas = ["Work","Family","Personal","Health"];
 const types = ["Task","Medical appointment","Commitment"];
 const legacyAreas = new Map([["Trabajo","Work"],["Familia","Family"],["Salud","Health"]]);
 const legacyTypes = new Map([["Tarea","Task"],["Turno médico","Medical appointment"],["Compromiso","Commitment"]]);
-const views = {today:"Today",starts:"Starts today",week:"Next 7 days",late:"Overdue",all:"All open",undated:"No date",done:"Completed"};
 const fields = ["id","title","kind","area","date","time","priority","place","notes","done"];
 const excelHeader = ["ID","Title","Type","Area","Date","Time","Priority","Location or link","Notes","Completed"];
 const subHeader = ["Item ID","Subtask ID","Title","Completed"];
 const newForm = $("newForm"), editForm = $("editForm"), editor = $("editor");
 
 let items = [];
-let view = "today";
 let selectedDay = "";
 let chartFilter = null;
 let editingId = null;
@@ -464,7 +465,7 @@ function resetForm(form,item) {
     form.elements.startDate.value = item.startDate;
     item.subtasks.forEach(sub => subtaskField(form,sub));
   } else {
-    form.elements.date.value = view === "day" ? selectedDay : dateKey(new Date());
+    form.elements.date.value = selectedDay || dateKey(new Date());
   }
 }
 
@@ -507,7 +508,7 @@ function saveItem(form,isNew) {
     return;
   }
   resetForm(form);
-  if (!Array.from($("items").children).some(row => row.dataset.id === item.id)) switchView("all");
+  if (!Array.from($("items").children).some(row => row.dataset.id === item.id)) clearFilters();
   form.elements.title.focus();
 }
 
@@ -518,15 +519,19 @@ function dueGroup(item,today,end) {
   return item.date <= end ? "Next 7 days" : "Later";
 }
 function group(item,mode,today,end) {
-  return mode === "due" ? dueGroup(item,today,end) : item[mode];
+  if (mode === "status") return item.done ? "Completed" : "Open";
+  if (mode === "due") return dueGroup(item,today,end);
+  if (mode === "start") {
+    if (!item.startDate) return "No start date";
+    if (item.startDate < today) return "Earlier";
+    return item.startDate === today ? "Starts today" : "Upcoming";
+  }
+  return item[mode];
 }
 function clearFilters() {
-  $("search").value = $("areaFilter").value = $("typeFilter").value = "";
-}
-function switchView(next) {
-  view = next;
   chartFilter = null;
-  clearFilters();
+  selectedDay = "";
+  $("search").value = "";
   render();
 }
 
@@ -537,22 +542,28 @@ function svgElement(tag,attributes,text) {
   return node;
 }
 
-function renderChart(open,today,end) {
+function renderChart(records,today,end) {
   const mode = $("chartMode").value;
   const labels = mode === "due"
     ? ["Overdue","Today","Next 7 days","Later","No date"]
-    : mode === "priority" ? ["High","Normal"] : areas();
+    : {
+        priority:["High","Normal"],
+        area:areas(),
+        kind:types,
+        status:["Open","Completed"],
+        start:["Earlier","Starts today","Upcoming","No start date"]
+      }[mode];
   const palette = mode === "due"
     ? ["#a32f58","#6741ae","#287a72","#3f70a9","#7d718c"]
     : mode === "priority" ? ["#a32f58","#6741ae"]
       : ["#6741ae","#287a72","#a32f58","#3f70a9","#a05c20","#665977","#387645","#98713a"];
   const counts = new Map(labels.map(label => [label,0]));
-  for (const item of open) {
+  for (const item of records) {
     const label = group(item,mode,today,end);
     counts.set(label,(counts.get(label) ?? 0)+1);
   }
 
-  const total = open.length;
+  const total = records.length;
   const percent = new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:1});
   const chart = $("chart");
   const legend = el("div",undefined,"chart-legend");
@@ -571,8 +582,7 @@ function renderChart(open,today,end) {
     const active = hasSelection && chartFilter.label === label;
     const filter = () => {
       chartFilter = active ? null : {mode,label};
-      view = "all";
-      clearFilters();
+      selectedDay = "";
       render();
       $("listTitle").focus({preventScroll:true});
       $("listTitle").scrollIntoView({block:"start"});
@@ -590,7 +600,7 @@ function renderChart(open,today,end) {
       svg.append(segment);
       offset += length;
     }
-    const control = button("",filter,`${label}: ${count} open items, ${percent.format(share)}`);
+    const control = button("",filter,`${label}: ${count} items, ${percent.format(share)}`);
     control.className = "legend-row";
     control.disabled = !count && !active;
     control.setAttribute("aria-pressed",String(active));
@@ -604,7 +614,7 @@ function renderChart(open,today,end) {
 
   svg.append(
     svgElement("text",{x:100,y:101,"text-anchor":"middle",class:"donut-total"},String(total)),
-    svgElement("text",{x:100,y:121,"text-anchor":"middle",class:"donut-label"},total === 1 ? "open item" : "open items")
+    svgElement("text",{x:100,y:121,"text-anchor":"middle",class:"donut-label"},total === 1 ? "item" : "items")
   );
   chart.replaceChildren(svg,legend);
   $("chartNote").textContent = total
@@ -612,11 +622,11 @@ function renderChart(open,today,end) {
     : "Add an item above to see it counted here.";
 }
 
-function renderCalendar(open,today) {
+function renderCalendar(records,today) {
   $("monthLabel").textContent = pretty(month,{month:"long",year:"numeric"});
   const days = $("days");
   days.replaceChildren();
-  const dates = new Set(open.map(item => item.date));
+  const dates = new Set(records.map(item => item.date));
   const offset = (month.getDay()+6)%7;
   const last = new Date(month);
   last.setMonth(last.getMonth()+1,0);
@@ -628,13 +638,14 @@ function renderCalendar(open,today) {
     const day = button(String(i),() => {
       selectedDay = key;
       newForm.elements.date.value = key;
-      switchView("day");
+      chartFilter = null;
+      render();
       days.querySelector('[aria-pressed="true"]')?.focus();
-    },pretty(date,{weekday:"long",month:"long",day:"numeric"})+(dates.has(key) ? ", has open items" : ""));
+    },pretty(date,{weekday:"long",month:"long",day:"numeric"})+(dates.has(key) ? ", has items" : ""));
     day.className = "day";
     day.classList.toggle("today",key === today);
     day.classList.toggle("marked",dates.has(key));
-    day.setAttribute("aria-pressed",String(view === "day" && selectedDay === key));
+    day.setAttribute("aria-pressed",String(selectedDay === key));
     days.append(day);
   }
 }
@@ -658,15 +669,18 @@ function areaChip(area) {
   return chip;
 }
 
+const shortDateFormatter = new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"2-digit"});
+const shortDate = key => shortDateFormatter.format(fromKey(key));
+
 function itemRow(item) {
   const row = el("article",undefined,"item"+(item.done ? " done" : ""));
   row.dataset.id = item.id;
   const head = el("div",undefined,"item-head");
   const info = el("div");
   const meta = el("div",undefined,"flex meta");
-  const date = item.date ? pretty(fromKey(item.date),{month:"short",day:"numeric",year:"numeric"}) : "No date";
+  const date = item.date ? shortDate(item.date) : "No date";
   meta.append(areaChip(item.area),el("span",item.kind),el("span",date+(item.time ? " · "+item.time : "")));
-  if (item.startDate) meta.append(el("span","Starts " + pretty(fromKey(item.startDate),{month:"short",day:"numeric",year:"numeric"})));
+  if (item.startDate) meta.append(el("span","Starts " + shortDate(item.startDate)));
   if (item.priority === "High") meta.append(el("strong","High priority","danger"));
   info.append(el("h3",item.title),meta);
   if (item.place) info.append(el("p",item.place,"notes muted"));
@@ -728,37 +742,15 @@ function render() {
   const next = new Date(now);
   next.setDate(next.getDate()+7);
   const end = dateKey(next);
-  const open = items.filter(item => !item.done);
-  const completed = items.filter(item => item.done);
-  const matches = {
-    today:item => item.date === today,
-    starts:item => item.startDate === today,
-    week:item => dueGroup(item,today,end) === "Next 7 days",
-    late:item => dueGroup(item,today,end) === "Overdue",
-    undated:item => !item.date,
-    all:() => true,
-    done:() => true,
-    day:item => item.date === selectedDay
-  };
   $("dateLine").textContent = pretty(now,{weekday:"long",month:"long",day:"numeric"});
-  const dueToday = open.filter(matches.today).length;
+  const dueToday = items.filter(item => !item.done && item.date === today).length;
   $("summary").textContent = `${dueToday} open ${dueToday === 1 ? "item" : "items"} today`;
 
-  for (const control of $("views").children) {
-    const key = control.dataset.view;
-    const count = (key === "done" ? completed : open).filter(matches[key]).length;
-    control.textContent = `${views[key]} (${count})`;
-    control.setAttribute("aria-pressed",String(key === view));
-  }
-
   formAreas(newForm);
-  const areaSelect = $("areaFilter");
-  options(areaSelect,[["All areas",""],...areas().map(area => [area,area])],areaSelect.value);
   const search = normalize($("search").value.trim());
-  const filtered = (view === "done" ? completed : open).filter(matches[view]).filter(item => {
+  const filtered = items.filter(item => {
     const text = [item.title,item.kind,item.area,item.notes,item.place,...item.subtasks.map(sub => sub.title)].join(" ");
-    return (!areaSelect.value || item.area === areaSelect.value) &&
-      (!$("typeFilter").value || item.kind === $("typeFilter").value) &&
+    return (!selectedDay || item.date === selectedDay) &&
       (!chartFilter || group(item,chartFilter.mode,today,end) === chartFilter.label) &&
       normalize(text).includes(search);
   }).sort((a,b) => (a.date || "~").localeCompare(b.date || "~") ||
@@ -766,23 +758,20 @@ function render() {
     Number(b.priority === "High")-Number(a.priority === "High") ||
     a.title.localeCompare(b.title));
 
-  $("listTitle").textContent = view === "day"
+  $("listTitle").textContent = selectedDay
     ? pretty(fromKey(selectedDay),{weekday:"long",month:"long",day:"numeric"})
-    : views[view];
+    : "All items";
   $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "item" : "items"}`;
 
-  const active = $("activeFilter");
-  active.replaceChildren();
-  if (chartFilter) {
-    active.append(el("span","Chart filter: "+chartFilter.label,"chip"),
-      button("Clear filter",() => { chartFilter = null; render(); }));
-  }
+  $("clearFilters").disabled = !(chartFilter || selectedDay || $("search").value);
+  $("activeFilter").replaceChildren();
+  if (chartFilter) $("activeFilter").append(el("span","Chart filter: "+chartFilter.label,"chip"));
 
   const list = $("items");
   list.replaceChildren(...filtered.map(itemRow));
   if (!filtered.length) list.append(el("p","No items in this view.","empty"));
-  renderChart(open,today,end);
-  renderCalendar(open,today);
+  renderChart(items,today,end);
+  renderCalendar(items,today);
 }
 
 let excelPromise;
@@ -1179,7 +1168,7 @@ $("file").onchange = async () => {
     const raw = /\.xlsx$/i.test(file.name) ? await readExcel(file) : JSON.parse(await file.text());
     const incoming = validate(raw);
     if (confirm(`Restore ${incoming.length} items? This replaces your current planner data.`)) {
-      if (commit(incoming,"Backup restored.",true)) switchView("all");
+      if (commit(incoming,"Backup restored.",true)) clearFilters();
     } else {
       status("Restore canceled.");
     }
@@ -1190,15 +1179,9 @@ $("file").onchange = async () => {
 
 setupForm(newForm,true);
 setupForm(editForm,false);
-options($("typeFilter"),[["All types",""],...types.map(type => [type,type])],"");
-for (const [key,label] of Object.entries(views)) {
-  const control = button(label,() => switchView(key));
-  control.dataset.view = key;
-  $("views").append(control);
-}
+$("clearFilters").onclick = clearFilters;
 $("close").onclick = () => editor.close();
 $("search").oninput = render;
-$("areaFilter").onchange = $("typeFilter").onchange = render;
 $("chartMode").onchange = () => { chartFilter = null; render(); };
 $("prev").onclick = () => { month.setMonth(month.getMonth()-1); render(); };
 $("next").onclick = () => { month.setMonth(month.getMonth()+1); render(); };
