@@ -119,6 +119,8 @@ dialog::backdrop { background: #251a348c; }
 .toast[data-kind="error"] { border-inline-start-color: #94284c; }
 .toast p { flex: 1; overflow-wrap: anywhere; }
 .toast button { flex: none; }
+.toast-content { flex: 1; min-width: 0; }
+.toast-actions:not(:empty) { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -238,7 +240,10 @@ dialog::backdrop { background: #251a348c; }
 </template>
 
 <div id="toast" class="toast" hidden>
-  <p id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></p>
+  <div class="toast-content">
+    <p id="toastMessage" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div id="toastActions" class="flex toast-actions"></div>
+  </div>
   <button id="dismissToast" type="button" aria-label="Dismiss notification">✕</button>
 </div>
 <script>
@@ -290,8 +295,9 @@ function dismissToast() {
   clearTimeout(toastTimer);
   $("toast").hidden = true;
   $("toastMessage").textContent = "";
+  $("toastActions").replaceChildren();
 }
-function status(message,kind = "info") {
+function status(message,kind = "info",actions = []) {
   if (!message) return;
   const toast = $("toast");
   const container = editor.open ? editor : document.body;
@@ -300,12 +306,22 @@ function status(message,kind = "info") {
   toast.dataset.kind = kind;
   toast.hidden = false;
   $("toastMessage").textContent = message;
-  if (kind !== "error") toastTimer = setTimeout(dismissToast,6500);
+  const controls = actions.map(([label,run]) => button(label,() => {
+    dismissToast();
+    run();
+  }));
+  $("toastActions").replaceChildren(...controls);
+  if (kind !== "error" && !controls.length) toastTimer = setTimeout(dismissToast,6500);
 }
 $("dismissToast").onclick = dismissToast;
 editor.addEventListener("close",() => {
   if (!editor.open && $("toast").parentElement === editor) document.body.append($("toast"));
 });
+
+function toastAction(id,label) {
+  const control = $(id);
+  return [label ?? control.textContent,() => control.click()];
+}
 
 function el(tag,text,className) {
   const node = document.createElement(tag);
@@ -375,12 +391,12 @@ function readStorage() {
     storageError = false;
   } catch {
     storageError = true;
-    status("Saved data could not be read. Restore a valid backup to recover it.","error");
+    status("Saved data could not be read. Restore a valid backup to recover it.","error",[toastAction("restore")]);
   }
 }
 function commit(records,message,restoring = false) {
   if (storageError && !restoring) {
-    status("Restore a valid backup before editing your planner.","error");
+    status("Restore a valid backup before editing your planner.","error",[toastAction("restore")]);
     return false;
   }
   try {
@@ -481,11 +497,11 @@ function saveItem(form,isNew) {
   const area = input.area || input.custom;
   if (!input.title || !area || (input.date && !validDate(input.date)) ||
       (input.time && (!input.date || !validTime(input.time)))) {
-    status("Enter a title and area. Add a valid date if you specify a time.","error");
+    status("Enter a title and area. Add a valid date if you specify a time.","error",[["Go to field",() => (!input.title ? form.elements.title : !area ? form.elements.custom : form.elements.date).focus()]]);
     return;
   }
   if (!validStartDate(input.startDate,input.date)) {
-    status("Enter a valid start date on or before the due date.","error");
+    status("Enter a valid start date on or before the due date.","error",[["Edit start date",() => form.elements.startDate.focus()]]);
     return;
   }
   const previous = isNew ? null : items.find(item => item.id === editingId);
@@ -813,7 +829,7 @@ function download(data,type,extension) {
 }
 
 $("exportJson").onclick = () => {
-  if (storageError) return status("There is no readable data to back up.","error");
+  if (storageError) return status("There is no readable data to back up.","error",[toastAction("restore")]);
   download(JSON.stringify(pack(items),null,2),"application/json",".json");
   status("JSON backup download started.");
   markBackupPending(false);
@@ -836,13 +852,13 @@ async function excelBackup(records) {
 }
 
 $("exportExcel").onclick = async () => {
-  if (storageError) return status("There is no readable data to back up.","error");
+  if (storageError) return status("There is no readable data to back up.","error",[toastAction("restore")]);
   try {
     status("Preparing Excel backup…");
     download(await excelBackup(items),excelType,".xlsx");
     status("Excel backup ready.");
   } catch (error) {
-    status(error.message,"error");
+    status(error.message,"error",[toastAction("exportExcel","Try again")]);
   }
 };
 
@@ -921,36 +937,36 @@ function pdfFilename() {
 }
 
 $("exportPdf").onclick = async () => {
-  if (storageError) return status("There is no readable agenda data to export.","error");
+  if (storageError) return status("There is no readable agenda data to export.","error",[toastAction("restore")]);
   try {
     await loadPdfLibrary();
     agendaPdf().save(pdfFilename());
     status("PDF download started.");
   } catch (error) {
-    status(error.message,"error");
+    status(error.message,"error",[toastAction("exportPdf","Try again")]);
   }
 };
 
 $("sharePdf").onclick = async () => {
-  if (storageError) return status("There is no readable agenda data to share.","error");
+  if (storageError) return status("There is no readable agenda data to share.","error",[toastAction("restore")]);
   if (!navigator.share || !navigator.canShare) {
-    return status("This browser cannot share PDF files. Use Export to PDF to download a copy.","error");
+    return status("This browser cannot share PDF files. Use Export to PDF to download a copy.","error",[toastAction("exportPdf")]);
   }
   try {
     if (!window.jspdf?.jsPDF) {
       status("Preparing the PDF tool…");
       await loadPdfLibrary();
-      status("PDF tool ready. Select Share PDF again to open the sharing menu.");
+      status("PDF tool ready. Select Share PDF again to open the sharing menu.","info",[toastAction("sharePdf")]);
       return;
     }
     const file = new File([agendaPdf().output("blob")],pdfFilename(),{type:"application/pdf"});
     const payload = {files:[file]};
     if (!navigator.canShare(payload)) {
-      return status("This device cannot share PDF files from the agenda. Use Export to PDF.","error");
+      return status("This device cannot share PDF files from the agenda. Use Export to PDF.","error",[toastAction("exportPdf")]);
     }
     await navigator.share(payload);
   } catch (error) {
-    if (error.name !== "AbortError") status("Could not share the PDF. " + error.message,"error");
+    if (error.name !== "AbortError") status("Could not share the PDF. " + error.message,"error",[toastAction("exportPdf")]);
   }
 };
 
@@ -1041,8 +1057,8 @@ function markBackupPending(pending) {
   }
 }
 
-function backupMessage(message,lastSaved = 0,notice) {
-  if (notice && $("backupInfo").textContent !== message) status(message,notice);
+function backupMessage(message,lastSaved = 0,notice,actions = []) {
+  if (notice) status(message,notice,actions);
   $("backupInfo").textContent = message +
     (lastSaved ? " Last successful backup: " + new Date(lastSaved).toLocaleString() + "." : "");
 }
@@ -1060,7 +1076,7 @@ function backupFallback() {
 function queueBackup(action) {
   backupQueue = backupQueue.then(() => navigator.locks
     ? navigator.locks.request(storageKey + ".fileBackup",action)
-    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again.",0,"error"));
+    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again.",0,"error",[toastAction("exportJson"),toastAction("chooseBackup","Choose backup file")]));
   return backupQueue;
 }
 
@@ -1079,13 +1095,15 @@ async function syncBackup(write,notify = false) {
   }
   if (await handle.queryPermission({mode:"readwrite"}) !== "granted") {
     showBackupControls(handle,true);
-    backupMessage("Automatic backup is paused. Select Resume backup or use Export JSON.",0,"error");
+    const paused = "Automatic backup is paused. Select Resume backup or use Export JSON.";
+    backupMessage(paused,0,$("backupInfo").textContent === paused ? undefined : "error",
+      [toastAction("resumeBackup"),toastAction("exportJson")]);
     return;
   }
 
   const saved = localStorage.getItem(storageKey);
   if (saved === null || storageError) {
-    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.",0,"error");
+    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.",0,"error",[toastAction("restore")]);
     return;
   }
   const contents = JSON.stringify(pack(validate(JSON.parse(saved))),null,2);
@@ -1093,7 +1111,8 @@ async function syncBackup(write,notify = false) {
     const file = await handle.getFile();
     const current = await file.text() === contents;
     backupMessage(current ? "Automatic JSON backup is on." :
-      "The backup differs from this planner. Use Resume backup to write the current items.",current ? file.lastModified : 0);
+      "The backup differs from this planner. Use Resume backup to write the current items.",current ? file.lastModified : 0,
+      current ? undefined : "info",current ? [] : [toastAction("resumeBackup")]);
     showBackupControls(handle,!current);
     return;
   }
@@ -1121,7 +1140,7 @@ function scheduleBackup() {
 $("chooseBackup").hidden = !autoBackupSupported;
 $("chooseBackup").onclick = async () => {
   if (storageError || localStorage.getItem(storageKey) === null) {
-    backupMessage("Add an item or restore your data before choosing an automatic backup file.",0,"error");
+    backupMessage("Add an item or restore your data before choosing an automatic backup file.",0,"error",[["Add item",() => newForm.elements.title.focus()],toastAction("restore")]);
     return;
   }
   try {
@@ -1134,7 +1153,7 @@ $("chooseBackup").onclick = async () => {
       await syncBackup(true,true);
     });
   } catch (error) {
-    if (error.name !== "AbortError") backupMessage("Could not choose a backup file. You can use Export JSON.",0,"error");
+    if (error.name !== "AbortError") backupMessage("Could not choose a backup file. You can use Export JSON.",0,"error",[toastAction("chooseBackup","Choose backup file"),toastAction("exportJson")]);
   }
 };
 
@@ -1144,9 +1163,9 @@ $("resumeBackup").onclick = async () => {
     if (!handle) return backupFallback();
     if (await handle.requestPermission({mode:"readwrite"}) === "granted") {
       queueBackup(() => syncBackup(true,true));
-    } else backupMessage("Automatic backup is paused. Use Export JSON or grant permission to resume.",0,"error");
+    } else backupMessage("Automatic backup is paused. Use Export JSON or grant permission to resume.",0,"error",[toastAction("resumeBackup"),toastAction("exportJson")]);
   } catch {
-    backupMessage("Could not resume automatic backup. Choose a backup file again or use Export JSON.",0,"error");
+    backupMessage("Could not resume automatic backup. Choose a backup file again or use Export JSON.",0,"error",[toastAction("chooseBackup","Choose backup file"),toastAction("exportJson")]);
   }
 };
 
@@ -1174,7 +1193,7 @@ $("file").onchange = async () => {
       status("Restore canceled.");
     }
   } catch (error) {
-    status("Could not restore backup. "+error.message,"error");
+    status("Could not restore backup. "+error.message,"error",[toastAction("restore","Choose another backup")]);
   }
 };
 
