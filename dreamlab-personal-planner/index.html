@@ -1105,19 +1105,17 @@ function backupFallback() {
   backupMessage(reason + (pending ? " You have changes to back up. Use Export JSON." : " Use Export JSON for a manual copy."));
 }
 
-function queueBackup(action) {
+function queueBackup(action,notify = false) {
   backupQueue = backupQueue.then(() => navigator.locks
     ? navigator.locks.request(storageKey + ".fileBackup",action)
-    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again.",0,"error",[toastAction("exportJson"),toastAction("chooseBackup","Choose backup file")]));
+    : action()).catch(() => backupMessage("Automatic backup could not be saved or checked. Use Export JSON or choose a backup file again.",0,notify ? "error" : undefined,[toastAction("exportJson"),toastAction("chooseBackup","Choose backup file")]));
   return backupQueue;
 }
 
 let backupHandleForResume;
-let backupPauseReported = false;
 
 function showBackupControls(handle,needsPermission = false) {
   backupHandleForResume = needsPermission ? handle : undefined;
-  if (!handle) backupPauseReported = false;
   $("chooseBackup").textContent = handle ? "Change backup file" : "Enable automatic JSON backup";
   $("resumeBackup").hidden = !needsPermission;
   $("disableBackup").hidden = !handle;
@@ -1133,16 +1131,14 @@ async function syncBackup(write,notify = false) {
   if (await handle.queryPermission({mode:"readwrite"}) !== "granted") {
     showBackupControls(handle,true);
     const paused = "Automatic backup is paused. Select Resume backup or use Export JSON.";
-    backupMessage(paused,0,backupPauseReported ? undefined : "error",
+    backupMessage(paused,0,notify ? "error" : undefined,
       [toastAction("resumeBackup"),toastAction("exportJson")]);
-    backupPauseReported = true;
     return;
   }
 
-  backupPauseReported = false;
   const saved = localStorage.getItem(storageKey);
   if (saved === null || storageError) {
-    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.",0,"error",[toastAction("restore")]);
+    backupMessage("No readable planner data to back up. Use Restore backup to recover your items.",0,notify ? "error" : undefined,[toastAction("restore")]);
     return;
   }
   const contents = JSON.stringify(pack(validate(JSON.parse(saved))),null,2);
@@ -1152,7 +1148,7 @@ async function syncBackup(write,notify = false) {
     showBackupControls(handle,!current);
     backupMessage(current ? "Automatic JSON backup is on." :
       "The backup differs from this planner. Use Resume backup to write the current items.",current ? file.lastModified : 0,
-      current ? undefined : "info",current ? [] : [toastAction("resumeBackup")]);
+      !current && notify ? "info" : undefined,[toastAction("resumeBackup")]);
     return;
   }
 
@@ -1190,7 +1186,7 @@ $("chooseBackup").onclick = async () => {
     queueBackup(async () => {
       await backupSetting("save",handle);
       await syncBackup(true,true);
-    });
+    },true);
   } catch (error) {
     if (error.name !== "AbortError") backupMessage("Could not choose a backup file. You can use Export JSON.",0,"error",[toastAction("chooseBackup","Choose backup file"),toastAction("exportJson")]);
   }
@@ -1201,7 +1197,7 @@ $("resumeBackup").onclick = async () => {
   if (!handle) return;
   try {
     if (await handle.requestPermission({mode:"readwrite"}) === "granted") {
-      queueBackup(() => syncBackup(true,true));
+      queueBackup(() => syncBackup(true,true),true);
     } else backupMessage("Automatic backup is paused. Use Export JSON or grant permission to resume.",0,"error",[toastAction("resumeBackup"),toastAction("exportJson")]);
   } catch {
     backupMessage("Could not resume automatic backup. Choose a backup file again or use Export JSON.",0,"error",[toastAction("chooseBackup","Choose backup file"),toastAction("exportJson")]);
@@ -1213,7 +1209,7 @@ $("disableBackup").onclick = () => queueBackup(async () => {
   showBackupControls(null);
   backupFallback();
   status("Automatic JSON backup turned off.");
-});
+},true);
 
 $("restore").onclick = () => $("file").click();
 $("file").onchange = async () => {
