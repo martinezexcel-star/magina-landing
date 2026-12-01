@@ -750,7 +750,8 @@ function render() {
   const search = normalize($("search").value.trim());
   const filtered = items.filter(item => {
     const text = [item.title,item.kind,item.area,item.notes,item.place,...item.subtasks.map(sub => sub.title)].join(" ");
-    return (!selectedDay || item.date === selectedDay) &&
+    return (chartFilter || selectedDay || !item.done) &&
+      (!selectedDay || item.date === selectedDay) &&
       (!chartFilter || group(item,chartFilter.mode,today,end) === chartFilter.label) &&
       normalize(text).includes(search);
   }).sort((a,b) => (a.date || "~").localeCompare(b.date || "~") ||
@@ -760,7 +761,7 @@ function render() {
 
   $("listTitle").textContent = selectedDay
     ? pretty(fromKey(selectedDay),{weekday:"long",month:"long",day:"numeric"})
-    : "All items";
+    : chartFilter ? "All items" : "All open items";
   $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "item" : "items"}`;
 
   $("clearFilters").disabled = !(chartFilter || selectedDay || $("search").value);
