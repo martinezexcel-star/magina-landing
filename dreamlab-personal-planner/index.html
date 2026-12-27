@@ -208,7 +208,7 @@ dialog::backdrop { background: #251a348c; }
         <small>Fri</small><small>Sat</small><small>Sun</small>
       </div>
       <div id="days" class="calendar-grid"></div>
-      <small>A dot marks a day with items.</small>
+      <small>A dot marks a day with open items.</small>
     </section>
   </div>
 
@@ -581,8 +581,9 @@ function svgElement(tag,attributes,text) {
   return node;
 }
 
-function renderChart(records,today,end) {
+function renderChart(items,today,end) {
   const mode = $("chartMode").value;
+  const records = mode === "status" ? items : items.filter(item => !item.done);
   const labels = mode === "due"
     ? ["Overdue","Today","Next 7 days","Later","No date"]
     : {
@@ -680,7 +681,7 @@ function renderCalendar(records,today) {
       chartFilter = null;
       render();
       days.querySelector('[aria-pressed="true"]')?.focus();
-    },pretty(date,{weekday:"long",month:"long",day:"numeric"})+(dates.has(key) ? ", has items" : ""));
+    },pretty(date,{weekday:"long",month:"long",day:"numeric"})+(dates.has(key) ? ", has open items" : ""));
     day.className = "day";
     day.classList.toggle("today",key === today);
     day.classList.toggle("marked",dates.has(key));
@@ -796,9 +797,10 @@ function render() {
 
   formAreas(newForm);
   const search = normalize($("search").value.trim());
+  const showCompleted = chartFilter?.mode === "status" && chartFilter.label === "Completed";
   const filtered = items.filter(item => {
     const text = [item.title,item.kind,item.area,item.notes,item.place,...item.subtasks.map(sub => sub.title)].join(" ");
-    return (chartFilter || selectedDay || !item.done) &&
+    return item.done === showCompleted &&
       (!selectedDay || item.date === selectedDay) &&
       (!chartFilter || group(item,chartFilter.mode,today,end) === chartFilter.label) &&
       normalize(text).includes(search);
@@ -809,7 +811,7 @@ function render() {
 
   $("listTitle").textContent = selectedDay
     ? pretty(fromKey(selectedDay),{weekday:"long",month:"long",day:"numeric"})
-    : chartFilter ? "All items" : "All open items";
+    : showCompleted ? "Completed items" : "All open items";
   $("resultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "item" : "items"}`;
 
   $("clearFilters").disabled = !(chartFilter || selectedDay || $("search").value);
@@ -820,7 +822,7 @@ function render() {
   list.replaceChildren(...filtered.map(itemRow));
   if (!filtered.length) list.append(el("p","No items in this view.","empty"));
   renderChart(items,today,end);
-  renderCalendar(items,today);
+  renderCalendar(items.filter(item => !item.done),today);
 }
 
 let excelPromise;
