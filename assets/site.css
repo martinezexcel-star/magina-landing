@@ -11,3 +11,13 @@
 .site-language select option{background:#172942;color:#eff5ff}
 @media(min-width:741px) and (max-width:960px){.menu-button{display:block}.nav-links{display:none;position:absolute;top:100%;left:0;right:0;padding:23px 5%;background:var(--navy);border-bottom:1px solid #53617b;flex-direction:column;align-items:stretch;gap:0}.nav-links.open{display:flex}.nav-links>a{padding:12px}.nav-links .btn{margin-top:12px}}
 @media(max-width:960px){.site-language{padding:10px 12px}.site-language select{width:100px}}
+
+/* Keep language controls consistent with the navbar on native mobile browsers. */
+.site-language{position:relative;padding:0;line-height:1}
+.site-language select{appearance:none;-webkit-appearance:none;-moz-appearance:none;color-scheme:dark;background:#0b172b;color:#eff5ff;-webkit-text-fill-color:#eff5ff;border:1px solid #53617b;border-radius:7px;min-height:42px;width:74px;padding:10px 25px 10px 12px;font:600 12px/1.4 system-ui,sans-serif;cursor:pointer}
+.site-language::after{content:"▾";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;color:#eff5ff;pointer-events:none}
+.site-language select option{background:#0b172b;color:#eff5ff;-webkit-text-fill-color:#eff5ff}
+.nav-mobile-controls{display:none;align-items:center;gap:9px;flex-shrink:0}
+.site-language-mobile{display:none}
+@media(max-width:960px){.nav-mobile-controls{display:flex}.site-language-mobile{display:inline-flex}.site-language-desktop{display:none}.site-language-mobile select{width:64px;padding-left:10px;padding-right:21px}.site-language-mobile::after{right:8px}}
+@media(max-width:360px){.nav{gap:8px}.nav-mobile-controls{gap:6px}.nav-mobile-controls .menu-button{font-size:12px;padding:8px;min-height:42px}.site-language-mobile select{width:57px;padding-left:8px;padding-right:18px}.site-language-mobile::after{right:6px}}
